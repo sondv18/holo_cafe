@@ -1,0 +1,32 @@
+HOLO Eat - HƯỚNG DẪN NHANH (bản chạy trên máy Windows)
+==========================================================
+
+1. KHỞI ĐỘNG
+   - Bấm biểu tượng "HOLO Eat" trên màn hình. Cửa sổ ứng dụng tự mở.
+   - Biểu tượng nhỏ ở khay hệ thống (góc phải thanh tác vụ): bấm đúp để mở lại
+     cửa sổ; chuột phải để Sao lưu ngay / Mở thư mục dữ liệu / Thoát.
+   - Muốn dùng Chrome: chuột phải biểu tượng khay > Mở bằng trình duyệt (hoặc
+     Sao chép địa chỉ rồi dán vào trình duyệt). Chỉ mở được trên chính máy này;
+     điện thoại, máy tính bảng trong quán cùng dùng thì bật truy cập qua Wi-Fi
+     (mạng LAN), hoặc cài bản máy chủ (VPS), xem docs/04-cai-dat-vps.md.
+   - Lần đầu: tạo tài khoản chủ quán.
+
+2. BẮT ĐẦU
+   - Cài đặt > Thông tin quán: tên quán, địa chỉ, số điện thoại.
+   - Nhân viên: tạo tài khoản cho quản lý, thu ngân, phục vụ, bếp, dọn bàn.
+   - Khu vực & bàn: khai báo khu vực (Tầng 1, sân vườn...) và các bàn.
+   - Thực đơn: tạo nhóm món và món (chọn trạm bếp; món nước đóng chai bật
+     "không chế biến" để bỏ qua bếp).
+   - Vận hành: Sơ đồ bàn > bấm bàn trống để mở bàn và gọi món > màn Bếp để
+     làm và đánh dấu xong > Ra đồ để xác nhận mang ra > thanh toán > dọn bàn.
+
+3. DỮ LIỆU & SAO LƯU
+   - Dữ liệu nằm ở %LOCALAPPDATA%\EatHoloAI\data (bản portable: thư mục
+     data cạnh EatHoloAI.exe).
+   - Tự sao lưu mỗi ngày và mỗi lần thoát, vào thư mục data\backups.
+   - Khi chuyển sang máy khác: chép nguyên thư mục data (gồm cả file secret.key).
+
+4. GỠ CÀI ĐẶT
+   - Bộ cài hỏi có xóa dữ liệu không. Chọn Không nếu sẽ cài lại.
+
+Mã nguồn và giấy phép: GPL-3.0-or-later, xem LICENSE.txt và README.

@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# HOLO Cafe chạy trên VPS: Caddy (HTTPS tự động) -> HOLO Cafe. Cấu hình trong file .env cạnh file này.
+# Chạy:      docker compose up -d
+# Mã khởi tạo lần đầu:  docker compose logs app   (hoặc: cat data/setup-token.txt)
+# Cập nhật:  docker compose pull && docker compose up -d
+services:
+  app:
+    image: ${CF_IMAGE:-ghcr.io/sondv18/holo_cafe}:${CF_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      CF_PUBLIC_HOSTS: ${CF_DOMAIN:?Khai báo CF_DOMAIN trong file .env}
+      # Khóa mã hóa thông tin bí mật. Giữ cố định, sao lưu riêng.
+      CF_SECRET: ${CF_SECRET:?Khai báo CF_SECRET trong file .env}
+      CF_BACKUP_DIR: /backup
+      CF_BACKUP_KEEP: ${CF_BACKUP_KEEP:-14}
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    volumes:
+      - ./data:/data
+      - ./backup:/backup
+    # Không mở cổng ra ngoài: chỉ Caddy truy cập qua mạng nội bộ Docker.
+    expose:
+      - "47970"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      CF_DOMAIN: ${CF_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy-data:/data
+      - ./caddy-config:/config
