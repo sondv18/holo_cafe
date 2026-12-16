@@ -4,7 +4,7 @@ Phần mềm quản lý **quán cafe / trà sữa / nước ép** — thuộc b�
 HOLO Salon, HOLO Content). Chạy offline trên một máy Windows hoặc trên VPS; giao diện Việt / Anh,
 sáng / tối; mã nguồn mở GPL-3.0-or-later.
 
-> **Trạng thái: đang hoàn thiện nghiệp vụ, mới dựng khung.** Đặc tả ở thư mục [`docs/`](docs/).
+> **Trạng thái: bản 0.1 (MVP Giai đoạn 1)**, xem [`docs/release-notes/v0.1.0.md`](docs/release-notes/v0.1.0.md). Đặc tả ở thư mục [`docs/`](docs/).
 
 - [docs/01 · Mô tả sản phẩm](docs/01-mo-ta-san-pham.md)
 - [docs/02 · Đặc tả nghiệp vụ & kỹ thuật](docs/02-dac-ta.md)

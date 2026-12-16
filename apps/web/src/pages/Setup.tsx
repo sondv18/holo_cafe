@@ -31,7 +31,7 @@ export function SetupPage({ needsToken, onDone }: { needsToken: boolean; onDone:
   };
   return (
     <AuthShell title={t('Thiết lập lần đầu')}>
-      <p className="mb-4 text-sm text-slate-600">{t('Tạo tài khoản chủ quán. Tài khoản này quản lý bảng giá, thợ, tài khoản nhân viên và cài đặt.')}</p>
+      <p className="mb-4 text-sm text-slate-600">{t('Tạo tài khoản chủ quán. Tài khoản này quản lý thực đơn, bàn, tài khoản nhân viên và cài đặt.')}</p>
       <form onSubmit={submit} className="space-y-3">
         {needsToken && (
           <Field label={t('Mã khởi tạo')} hint={t('In trong nhật ký máy chủ hoặc file setup-token.txt')}>

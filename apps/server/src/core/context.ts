@@ -37,11 +37,11 @@ export interface AppOptions {
 export class AppContext {
   readonly loginLimiter = new RateLimiter(5, 30_000);
   readonly ipLimiter = new RateLimiter(20, 60_000);
-  /** Sự kiện cho các màn hình đang mở (SSE /events): 'tables', 'menu', 'orders', 'prep'. */
+  /** Sự kiện cho các màn hình đang mở (SSE /events): 'tables', 'menu', 'orders', 'prep', 'pickup', 'shift'. */
   readonly events = new EventEmitter().setMaxListeners(500);
 
   /** Báo các màn hình tải lại phần dữ liệu đã đổi. */
-  notify(...kinds: ('tables' | 'menu' | 'orders' | 'prep')[]): void {
+  notify(...kinds: ('tables' | 'menu' | 'orders' | 'prep' | 'pickup' | 'shift')[]): void {
     for (const k of kinds) this.events.emit('change', k);
   }
 

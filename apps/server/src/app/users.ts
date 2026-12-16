@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Tài khoản đăng nhập. Chủ quán tạo tài khoản cho quản lý, thu ngân, thợ.
+// Tài khoản đăng nhập. Chủ quán tạo tài khoản cho quản lý, thu ngân, phục vụ, barista.
 import type { z } from 'zod';
 import type { UserDto, UserInput } from '@cafe/shared';
 import type { Actor, AppContext } from '../core/context.ts';

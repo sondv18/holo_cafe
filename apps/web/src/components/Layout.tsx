@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
-import { BellRing, BookOpen, ChefHat, ExternalLink, Grid2x2, LayoutDashboard, LayoutGrid, LifeBuoy, LogOut, Menu, Settings, UserCog, UtensilsCrossed, X } from 'lucide-react';
+import { BarChart3, BellRing, BookOpen, ChefHat, Coffee, ExternalLink, Grid2x2, History, LayoutDashboard, LayoutGrid, LifeBuoy, LogOut, Menu, ReceiptText, Settings, ShoppingCart, UserCog, Wallet, X } from 'lucide-react';
 import type { Permission } from '@cafe/shared';
 import { api, errMsg } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
@@ -18,16 +18,21 @@ export function Layout({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const can = useApp((s) => s.can);
   // Sơ đồ bàn, quầy pha chế, tổng quan: dùng hết chiều ngang
-  const wide = /^\/(map|kitchen|dashboard|serving)$/.test(loc.pathname);
+  const wide = /^\/(map|kitchen|dashboard|serving|pos|session\/.+)$/.test(loc.pathname);
 
   // Menu theo quyền của vai trò (docs/02-dac-ta.md mục Phân quyền)
   const all: { to: string; label: string; icon: ReactNode; end?: boolean; need?: Permission }[] = [
+    { to: '/dashboard', label: t('Tổng quan'), icon: <LayoutDashboard size={18} />, need: 'report.view' },
+    { to: '/pos', label: t('Bán hàng'), icon: <ShoppingCart size={18} />, need: 'order.create' },
     { to: '/map', label: t('Sơ đồ bàn'), icon: <LayoutGrid size={18} />, need: 'table.view' },
     { to: '/kitchen', label: t('Quầy pha chế'), icon: <ChefHat size={18} />, need: 'prep.view' },
-    { to: '/serving', label: t('Ra đồ'), icon: <BellRing size={18} />, need: 'serve.confirm' },
+    { to: '/serving', label: t('Ra đồ & gọi số'), icon: <BellRing size={18} />, need: 'serve.confirm' },
+    { to: '/orders', label: t('Lịch sử đơn'), icon: <ReceiptText size={18} />, need: 'order.create' },
+    { to: '/shift', label: t('Ca & đối soát'), icon: <Wallet size={18} />, need: 'shift.manage' },
+    { to: '/reports', label: t('Báo cáo'), icon: <BarChart3 size={18} />, need: 'report.view' },
+    { to: '/audit', label: t('Nhật ký thao tác'), icon: <History size={18} />, need: 'audit.view' },
     { to: '/menu', label: t('Thực đơn'), icon: <BookOpen size={18} />, need: 'menu.manage' },
     { to: '/venue', label: t('Khu vực & bàn'), icon: <Grid2x2 size={18} />, need: 'venue.manage' },
-    { to: '/dashboard', label: t('Tổng quan'), icon: <LayoutDashboard size={18} />, need: 'report.view' },
     { to: '/users', label: t('Nhân viên'), icon: <UserCog size={18} />, need: 'users.manage' },
     { to: '/settings', label: t('Cài đặt'), icon: <Settings size={18} /> },
   ];
@@ -39,7 +44,7 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   const nav = (
-    <nav className="flex flex-1 flex-col gap-1 p-3">
+    <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3">
       {items.map((it) => (
         <NavLink
           key={it.to}
@@ -72,13 +77,13 @@ export function Layout({ children }: { children: ReactNode }) {
   );
 
   const brand = (
-    <Link to="/map" className="flex items-center gap-2 px-4 py-4" title={t('Sơ đồ bàn')}>
+    <Link to="/" className="flex items-center gap-2 px-4 py-4" title={t('Trang chính')}>
       <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
-        <UtensilsCrossed size={20} className="text-white" />
+        <Coffee size={20} className="text-white" />
       </div>
       <div className="leading-tight">
         <div className="font-bold text-white">HOLO Cafe</div>
-        <div className="text-[11px] text-white/60">{t('Quản lý quán ăn')}</div>
+        <div className="text-[11px] text-white/60">{t('Quản lý quán cafe')}</div>
       </div>
     </Link>
   );
@@ -86,9 +91,9 @@ export function Layout({ children }: { children: ReactNode }) {
   // Giao diện ngang (máy tính): thanh menu trên cùng thay cho cột trái
   const topBar = (
     <header className="hidden items-center gap-4 print:hidden bg-gradient-to-r from-menu-950 to-menu-900 px-4 text-white shadow-sm lg:flex">
-      <Link to="/map" className="flex shrink-0 items-center gap-2 py-2" title={t('Sơ đồ bàn')}>
+      <Link to="/" className="flex shrink-0 items-center gap-2 py-2" title={t('Trang chính')}>
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15">
-          <UtensilsCrossed size={18} />
+          <Coffee size={18} />
         </div>
         <span className="font-bold">HOLO Cafe</span>
       </Link>
@@ -150,7 +155,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <button className="rounded p-2 hover:bg-white/10" onClick={() => setOpen(true)} aria-label={t('Mở menu')}>
             <Menu size={20} />
           </button>
-          <Link to="/map" className="font-bold">
+          <Link to="/" className="font-bold">
             HOLO Cafe
           </Link>
           <LangSwitch dark className="ml-auto" />

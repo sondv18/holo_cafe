@@ -18,7 +18,7 @@ declare module 'fastify' {
   }
 }
 
-export const SESSION_COOKIE = 'eatsid';
+export const SESSION_COOKIE = 'cfsid';
 
 export interface BuildOptions {
   logger?: boolean | { file: string };

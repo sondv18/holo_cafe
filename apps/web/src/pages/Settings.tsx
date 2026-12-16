@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Cài đặt: thông tin quán, giao diện & ngôn ngữ, tài khoản & điều khoản.
+// Cài đặt: thông tin quán, hình thức phục vụ, in hóa đơn & tem cốc, dữ liệu mẫu, sao lưu,
+// giao diện & ngôn ngữ, tài khoản & điều khoản.
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ShopDto } from '@cafe/shared';
+import { SERVICE_MODES, SERVICE_MODE_LABELS, type ShopDto } from '@cafe/shared';
 import { api, errMsg } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
 import { toast, useApp } from '../lib/store.ts';
@@ -118,6 +119,36 @@ function Shop() {
             </Field>
           </div>
         </Card>
+        <Card title={t('Hình thức phục vụ')}>
+          <div className="flex flex-wrap gap-4">
+            {SERVICE_MODES.map((m) => (
+              <label key={m} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={f.serviceModes.includes(m)}
+                  onChange={(e) => setF({ ...f, serviceModes: e.target.checked ? [...f.serviceModes, m] : f.serviceModes.filter((x) => x !== m) })}
+                />
+                {t(SERVICE_MODE_LABELS[m])}
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-slate-500">{t('Tại quầy, tự nhận, mang về mặc định thu tiền trước rồi mới gửi pha chế; tại bàn mặc định trả sau.')}</p>
+        </Card>
+        <Card title={t('Tem cốc')}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t('Khổ tem (mm)')}>
+              <Select value={f.labelSize} onChange={(e) => setF({ ...f, labelSize: e.target.value as ShopDto['labelSize'] })}>
+                <option value="40x30">40 × 30</option>
+                <option value="50x30">50 × 30</option>
+                <option value="58x40">58 × 40</option>
+              </Select>
+            </Field>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm">
+              <input type="checkbox" checked={f.labelAutoPrint} onChange={(e) => setF({ ...f, labelAutoPrint: e.target.checked })} /> {t('Tự in tem khi thu tiền xong')}
+            </label>
+          </div>
+        </Card>
+        <DataTools />
       </div>
     </div>
   );
@@ -155,6 +186,42 @@ function Account() {
         <Button onClick={save} loading={busy} disabled={!f.current || f.next.length < 8}>
           {t('Đổi mật khẩu')}
         </Button>
+      </div>
+    </Card>
+  );
+}
+
+/** Nạp thực đơn mẫu (chỉ khi thực đơn trống) và sao lưu ngay. */
+function DataTools() {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState('');
+  const run = async (k: string, f: () => Promise<unknown>, ok: string) => {
+    setBusy(k);
+    try {
+      await f();
+      await qc.invalidateQueries();
+      toast(ok);
+    } catch (e) {
+      toast(errMsg(e), 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <Card title={t('Dữ liệu')}>
+      <div className="space-y-3 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" loading={busy === 'seed'} onClick={() => void run('seed', () => api.post('/demo/seed'), t('Đã nạp thực đơn mẫu'))}>
+            {t('Nạp thực đơn & bàn mẫu')}
+          </Button>
+          <span className="text-slate-500">{t('Chỉ dùng khi thực đơn còn trống: 2 khu vực, 10 bàn, 14 đồ uống có size, đường, đá, topping.')}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" loading={busy === 'backup'} onClick={() => void run('backup', () => api.post('/backups'), t('Đã sao lưu'))}>
+            {t('Sao lưu ngay')}
+          </Button>
+          <span className="text-slate-500">{t('Bản sao lưu lưu trong thư mục dữ liệu của phần mềm.')}</span>
+        </div>
       </div>
     </Card>
   );

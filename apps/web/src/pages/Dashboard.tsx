@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Tổng quan trong ngày: doanh thu, lượt bàn, đơn đang mở, món chờ bếp; doanh thu theo giờ; món bán chạy.
+// Tổng quan trong ngày: doanh thu, số đơn / ly, bàn đang có khách, ly chờ pha; doanh thu theo giờ; món bán chạy.
 import { useQuery } from '@tanstack/react-query';
 import { ROLE_LABELS, type DashboardDto, type ShopDto } from '@cafe/shared';
 import { api } from '../lib/api.ts';
@@ -23,9 +23,9 @@ export default function Dashboard() {
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label={t('Doanh thu hôm nay')} value={fmtVnd(d.revenueToday)} tone="text-emerald-600" />
-            <Stat label={t('Lượt bàn')} value={fmtNum(d.tableTurns)} />
-            <Stat label={t('Đơn đang mở')} value={fmtNum(d.openSessions)} />
-            <Stat label={t('Món chờ bếp')} value={fmtNum(d.pendingKitchen)} tone="text-amber-600" />
+            <Stat label={t('Đơn · ly hôm nay')} value={`${fmtNum(d.ordersToday)} · ${fmtNum(d.cupsToday)}`} />
+            <Stat label={t('Trung bình mỗi đơn')} value={fmtVnd(d.avgOrder)} />
+            <Stat label={t('Bàn có khách · ly chờ pha')} value={`${fmtNum(d.tablesInUse)} · ${fmtNum(d.pendingPrep)}`} tone="text-amber-600" />
           </div>
           <div className="grid items-start gap-4 lg:grid-cols-2">
             <Card title={t('Doanh thu theo giờ')}>

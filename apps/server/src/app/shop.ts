@@ -6,7 +6,7 @@ import { badRequest } from '../core/errors.ts';
 import { requirePerm } from './perm.ts';
 
 const KEY = 'shop';
-const DEFAULT: ShopDto = { name: 'HOLO Cafe', address: '', phone: '', timezone: '', bankBin: '', bankAccountNo: '', bankAccountName: '', paperWidth: '80', autoPrint: false, receiptFooter: 'Cảm ơn quý khách, hẹn gặp lại!' };
+const DEFAULT: ShopDto = { name: 'HOLO Cafe', address: '', phone: '', timezone: '', bankBin: '', bankAccountNo: '', bankAccountName: '', paperWidth: '80', autoPrint: false, receiptFooter: 'Cảm ơn quý khách, hẹn gặp lại!', serviceModes: ['tai_ban', 'tai_quay', 'tu_nhan', 'mang_ve'], labelSize: '50x30', labelAutoPrint: false };
 
 export function getShop(ctx: AppContext): ShopDto {
   return { ...DEFAULT, ...ctx.getSetting<Partial<ShopDto>>(KEY, {}) };
@@ -32,6 +32,6 @@ export function saveShop(ctx: AppContext, actor: Actor, input: z.infer<typeof Sh
     ctx.setSetting(KEY, input);
     ctx.audit(actor, 'shop.update', 'settings', KEY, input);
   });
-  ctx.notify('tables');
+  ctx.notify('tables', 'menu');
   return getShop(ctx);
 }

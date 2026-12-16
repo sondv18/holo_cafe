@@ -1,28 +1,49 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { z } from 'zod';
 import {
   AddItemsInput,
+  AddPaymentInput,
   AreaInput,
+  AttachTableInput,
+  AuditQuery,
   AvailabilityInput,
+  BillRequestInput,
+  CancelOrderInput,
   CategoryInput,
   ChangePasswordInput,
+  CloseSessionInput,
+  CloseShiftInput,
+  CreateInvoiceInput,
+  CreateOrderInput,
   EditItemInput,
+  LabelPrintedInput,
   LoginInput,
-  MarkDoneInput,
   MenuItemInput,
+  MergeOrderInput,
   MergeTableInput,
   MoveSessionInput,
   OpenSessionInput,
-  PayInput,
-  ServeInput,
+  OpenShiftInput,
+  OptionAvailabilityInput,
+  OptionGroupInput,
+  OrderNoteInput,
+  OrderQuery,
+  PrepBatchInput,
+  RangeQuery,
+  RefundInput,
+  ServeBatchInput,
   SetupInput,
   ShopInput,
+  SplitOrderInput,
+  SwapItemInput,
   TableInput,
   TableLockInput,
+  UndoMadeInput,
   UserInput,
+  VoidInvoiceInput,
   VoidItemInput,
   permissionsOf,
   type MeDto,
@@ -35,17 +56,25 @@ import * as shop from '../app/shop.ts';
 import * as venue from '../app/venue.ts';
 import * as menu from '../app/menu.ts';
 import * as orders from '../app/orders.ts';
-import * as kitchen from '../app/kitchen.ts';
+import * as prep from '../app/prep.ts';
+import * as shifts from '../app/shifts.ts';
+import * as demo from '../app/demo.ts';
 import * as billing from '../app/billing.ts';
 import * as reports from '../app/reports.ts';
-import { SESSION_COOKIE } from './app.ts';
-import { backupOptions, createBackup } from '../core/backup.ts';
+import { SESSION_COOKIE, reqLang } from './app.ts';
+import { backupOptions, createBackup, listBackups } from '../core/backup.ts';
+import { requirePerm } from '../app/perm.ts';
 
 const actorOf = (req: FastifyRequest): Actor => {
   if (!req.actor) throw unauthorized();
   return req.actor;
 };
 const Id = z.object({ id: z.string().min(1).max(64) });
+const xlsx = (reply: FastifyReply, name: string, buf: Buffer) =>
+  reply
+    .header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    .header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`)
+    .send(buf);
 
 export async function registerRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const P = '/api/v1';
@@ -166,45 +195,117 @@ export async function registerRoutes(app: FastifyInstance, ctx: AppContext): Pro
   app.post(`${P}/menu/items`, async (req) => menu.saveItem(ctx, actorOf(req), null, MenuItemInput.parse(req.body)));
   app.put(`${P}/menu/items/:id`, async (req) => menu.saveItem(ctx, actorOf(req), Id.parse(req.params).id, MenuItemInput.parse(req.body)));
   app.post(`${P}/menu/items/:id/availability`, async (req) => menu.setAvailability(ctx, actorOf(req), Id.parse(req.params).id, AvailabilityInput.parse(req.body)));
+  app.get(`${P}/menu/option-groups`, async (req) => {
+    actorOf(req);
+    return menu.listOptionGroups(ctx);
+  });
+  app.post(`${P}/menu/option-groups`, async (req) => menu.saveOptionGroup(ctx, actorOf(req), null, OptionGroupInput.parse(req.body)));
+  app.put(`${P}/menu/option-groups/:id`, async (req) => menu.saveOptionGroup(ctx, actorOf(req), Id.parse(req.params).id, OptionGroupInput.parse(req.body)));
+  app.delete(`${P}/menu/option-groups/:id`, async (req) => menu.deleteOptionGroup(ctx, actorOf(req), Id.parse(req.params).id));
 
-  // ---------- phiên phục vụ & gọi món
+  app.post(`${P}/menu/options/:id/availability`, async (req) => menu.setOptionAvailability(ctx, actorOf(req), Id.parse(req.params).id, OptionAvailabilityInput.parse(req.body)));
+
+  // ---------- phiên ngồi bàn
   app.post(`${P}/sessions`, async (req) => {
     const i = OpenSessionInput.parse(req.body);
     return venue.openSession(ctx, actorOf(req), i.tableId, i.guests);
   });
-  app.get(`${P}/sessions/:id`, async (req) => {
-    actorOf(req);
-    return orders.getOrder(ctx, Id.parse(req.params).id);
-  });
+  app.get(`${P}/sessions/:id`, async (req) => venue.getSession(ctx, actorOf(req), Id.parse(req.params).id));
   app.post(`${P}/sessions/:id/move`, async (req) => venue.moveSession(ctx, actorOf(req), Id.parse(req.params).id, MoveSessionInput.parse(req.body).tableId));
   app.post(`${P}/sessions/:id/merge`, async (req) => venue.mergeTable(ctx, actorOf(req), Id.parse(req.params).id, MergeTableInput.parse(req.body).tableId));
-  app.post(`${P}/orders/items`, async (req) => orders.addItems(ctx, actorOf(req), AddItemsInput.parse(req.body)));
-  app.put(`${P}/orders/items/:id`, async (req) => orders.editItem(ctx, actorOf(req), Id.parse(req.params).id, EditItemInput.parse(req.body)));
-  app.post(`${P}/orders/items/:id/void`, async (req) => orders.voidItem(ctx, actorOf(req), Id.parse(req.params).id, VoidItemInput.parse(req.body)));
+  app.post(`${P}/sessions/:id/bill`, async (req) => venue.requestBill(ctx, actorOf(req), Id.parse(req.params).id, BillRequestInput.parse(req.body).requested));
+  app.post(`${P}/sessions/:id/close`, async (req) => {
+    const i = CloseSessionInput.parse(req.body);
+    return venue.closeSession(ctx, actorOf(req), Id.parse(req.params).id, i.force, i.reason);
+  });
 
-  // ---------- bếp (KDS) & ra đồ
-  app.get(`${P}/kitchen`, async (req) => {
-    actorOf(req);
+  // ---------- đơn & ly
+  app.get(`${P}/orders`, async (req) => orders.listOrders(ctx, actorOf(req), OrderQuery.parse(req.query)));
+  app.get(`${P}/orders/export`, async (req, reply) => {
+    const q = OrderQuery.parse(req.query);
+    return xlsx(reply, `don-hang_${q.from ?? ''}_${q.to ?? ''}.xlsx`, await reports.ordersXlsx(ctx, actorOf(req), q, reqLang(req)));
+  });
+  app.post(`${P}/orders`, async (req) => orders.createOrder(ctx, actorOf(req), CreateOrderInput.parse(req.body)));
+  app.get(`${P}/orders/:id`, async (req) => orders.getOrder(ctx, actorOf(req), Id.parse(req.params).id));
+  app.post(`${P}/orders/:id/items`, async (req) => orders.addItems(ctx, actorOf(req), Id.parse(req.params).id, AddItemsInput.parse(req.body)));
+  app.post(`${P}/orders/:id/send`, async (req) => orders.sendHeld(ctx, actorOf(req), Id.parse(req.params).id));
+  app.post(`${P}/orders/:id/cancel`, async (req) => orders.cancelOrder(ctx, actorOf(req), Id.parse(req.params).id, CancelOrderInput.parse(req.body).reason));
+  app.post(`${P}/orders/:id/attach`, async (req) => orders.attachTable(ctx, actorOf(req), Id.parse(req.params).id, AttachTableInput.parse(req.body).tableId));
+  app.post(`${P}/orders/:id/split`, async (req) => orders.splitOrder(ctx, actorOf(req), Id.parse(req.params).id, SplitOrderInput.parse(req.body)));
+  app.post(`${P}/orders/:id/merge`, async (req) => orders.mergeOrders(ctx, actorOf(req), Id.parse(req.params).id, MergeOrderInput.parse(req.body).fromOrderId));
+  app.put(`${P}/orders/:id/note`, async (req) => {
+    const i = OrderNoteInput.parse(req.body);
+    return orders.setOrderNote(ctx, actorOf(req), Id.parse(req.params).id, i.note, i.customerName);
+  });
+  app.put(`${P}/order-items/:id`, async (req) => orders.editItem(ctx, actorOf(req), Id.parse(req.params).id, EditItemInput.parse(req.body)));
+  app.post(`${P}/order-items/:id/void`, async (req) => orders.voidItem(ctx, actorOf(req), Id.parse(req.params).id, VoidItemInput.parse(req.body)));
+  app.post(`${P}/order-items/:id/swap`, async (req) => orders.swapItem(ctx, actorOf(req), Id.parse(req.params).id, SwapItemInput.parse(req.body)));
+
+  // ---------- tem cốc
+  app.get(`${P}/orders/:id/labels`, async (req) => {
+    const q = z.object({ item: z.string().max(64).optional() }).parse(req.query);
+    return prep.labels(ctx, actorOf(req), Id.parse(req.params).id, q.item);
+  });
+  app.post(`${P}/orders/:id/labels/printed`, async (req) => prep.labelsPrinted(ctx, actorOf(req), Id.parse(req.params).id, LabelPrintedInput.parse(req.body).orderItemId));
+
+  // ---------- quầy pha chế (BDS), ra đồ, gọi số
+  app.get(`${P}/prep`, async (req) => {
     const q = z.object({ station: z.string().max(20).optional() }).parse(req.query);
-    return kitchen.kds(ctx, q.station);
+    return prep.bds(ctx, actorOf(req), q.station || undefined);
   });
-  app.post(`${P}/kitchen/done`, async (req) => kitchen.markDone(ctx, actorOf(req), MarkDoneInput.parse(req.body)));
-  app.get(`${P}/serving`, async (req) => {
-    actorOf(req);
-    return kitchen.readyList(ctx);
-  });
-  app.post(`${P}/serving/serve`, async (req) => kitchen.serve(ctx, actorOf(req), ServeInput.parse(req.body)));
+  app.post(`${P}/prep/made`, async (req) => prep.markMade(ctx, actorOf(req), PrepBatchInput.parse(req.body)));
+  app.post(`${P}/prep/undo`, async (req) => prep.undoMade(ctx, actorOf(req), UndoMadeInput.parse(req.body)));
+  app.get(`${P}/serving`, async (req) => prep.servingList(ctx, actorOf(req)));
+  app.post(`${P}/serving/serve`, async (req) => prep.serve(ctx, actorOf(req), ServeBatchInput.parse(req.body)));
+  app.get(`${P}/pickup`, async (req) => prep.pickupBoard(ctx, actorOf(req)));
 
   // ---------- thanh toán
-  app.get(`${P}/sessions/:id/bill`, async (req) => billing.billPreview(ctx, actorOf(req), Id.parse(req.params).id));
-  app.post(`${P}/pay`, async (req) => billing.pay(ctx, actorOf(req), PayInput.parse(req.body)));
-  app.get(`${P}/invoices/:id`, async (req) => {
-    actorOf(req);
-    return billing.getInvoice(ctx, Id.parse(req.params).id);
+  app.get(`${P}/bill`, async (req) => {
+    const q = z.object({ orders: z.string().min(1).max(2000) }).parse(req.query);
+    return billing.billPreview(ctx, actorOf(req), q.orders.split(',').filter(Boolean));
   });
+  app.post(`${P}/invoices`, async (req) => billing.createInvoice(ctx, actorOf(req), CreateInvoiceInput.parse(req.body)));
+  app.get(`${P}/invoices/:id`, async (req) => billing.getInvoice(ctx, actorOf(req), Id.parse(req.params).id));
+  app.post(`${P}/invoices/:id/payments`, async (req) => billing.addPayment(ctx, actorOf(req), Id.parse(req.params).id, AddPaymentInput.parse(req.body)));
+  app.post(`${P}/invoices/:id/void`, async (req) => billing.voidInvoice(ctx, actorOf(req), Id.parse(req.params).id, VoidInvoiceInput.parse(req.body).reason));
+  app.post(`${P}/invoices/:id/refund`, async (req) => billing.refund(ctx, actorOf(req), Id.parse(req.params).id, RefundInput.parse(req.body)));
+  app.get(`${P}/payments/pending`, async (req) => billing.pendingPayments(ctx, actorOf(req)));
+  app.post(`${P}/payments/:id/confirm`, async (req) => billing.confirmPayment(ctx, actorOf(req), Id.parse(req.params).id));
+  app.post(`${P}/payments/:id/cancel`, async (req) => billing.cancelPayment(ctx, actorOf(req), Id.parse(req.params).id));
 
-  // ---------- báo cáo
+  // ---------- ca làm & đối soát
+  app.get(`${P}/shifts/current`, async (req) => ({ shift: shifts.currentShift(ctx, actorOf(req)) }));
+  app.get(`${P}/shifts`, async (req) => shifts.listShifts(ctx, actorOf(req)));
+  app.post(`${P}/shifts/open`, async (req) => shifts.openShift(ctx, actorOf(req), OpenShiftInput.parse(req.body)));
+  app.post(`${P}/shifts/close`, async (req) => shifts.closeShift(ctx, actorOf(req), CloseShiftInput.parse(req.body)));
+
+  // ---------- báo cáo, lịch sử thao tác, xuất Excel
   app.get(`${P}/dashboard`, async (req) => reports.dashboard(ctx, actorOf(req)));
+  app.get(`${P}/reports`, async (req) => {
+    const r = RangeQuery.parse(req.query);
+    return reports.report(ctx, actorOf(req), r.from, r.to);
+  });
+  app.get(`${P}/reports/export`, async (req, reply) => {
+    const r = RangeQuery.parse(req.query);
+    return xlsx(reply, `bao-cao_${r.from}_${r.to}.xlsx`, await reports.reportXlsx(ctx, actorOf(req), r.from, r.to, reqLang(req)));
+  });
+  app.get(`${P}/audit`, async (req) => reports.auditList(ctx, actorOf(req), AuditQuery.parse(req.query)));
+  app.get(`${P}/audit/export`, async (req, reply) => xlsx(reply, 'lich-su-thao-tac.xlsx', await reports.auditXlsx(ctx, actorOf(req), AuditQuery.parse(req.query), reqLang(req))));
+
+  app.post(`${P}/demo/seed`, async (req) => demo.seedDemo(ctx, actorOf(req)));
+
+  // ---------- sao lưu (chủ quán)
+  app.get(`${P}/backups`, async (req) => {
+    requirePerm(actorOf(req), 'settings.manage');
+    return listBackups(backupOptions(ctx.opts.dataDir));
+  });
+  app.post(`${P}/backups`, async (req) => {
+    const a = actorOf(req);
+    requirePerm(a, 'settings.manage');
+    const file = path.basename(createBackup(ctx.db, backupOptions(ctx.opts.dataDir), 'thu-cong'));
+    ctx.audit(a, 'backup.create', 'backup', file, null);
+    return { ok: true, file };
+  });
 
   // ---------- cập nhật tức thời cho các màn hình đang mở (sơ đồ bàn, màn bếp, màn gọi món)
   const streams = new Set<() => void>();

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Schema dữ liệu vào (Zod) và DTO trả về cho nghiệp vụ quán cafe: khu vực, bàn, thực đơn,
-// phiên phục vụ, gọi món, quầy pha chế (BDS), ra đồ, thanh toán. Tiền là số nguyên đồng.
+// đơn (orders), quầy pha chế (BDS), ra đồ & gọi số, tem cốc, thanh toán, ca. Tiền là số nguyên đồng.
 import { z } from 'zod';
 
 const str = (max: number) => z.string().trim().max(max);
@@ -55,13 +55,58 @@ export interface CategoryDto {
   active: boolean;
 }
 
-export const MenuOptionInput = z.object({ groupName: str(40).default(''), name: str(60).min(1), priceDelta: z.coerce.number().int().min(-1_000_000).max(1_000_000).default(0), sort: z.coerce.number().int().default(0) });
+
+// ---------- size (biến thể) & nhóm tùy chọn dùng chung (đường/đá/nhiệt độ/topping)
+export const VariantInput = z.object({ id: str(64).optional(), name: str(40).min(1, 'Nhập tên size'), price: money, sort: z.coerce.number().int().default(0) });
+export interface ProductVariantDto {
+  id: string;
+  name: string;
+  price: number;
+  sort: number;
+}
+export const OptionInput = z.object({
+  id: str(64).optional(), // giữ id khi sửa để đơn cũ / bộ lọc không bị lệch
+  name: str(60).min(1, 'Nhập tên tùy chọn'),
+  priceDelta: z.coerce.number().int().min(0).max(1_000_000).default(0),
+  sort: z.coerce.number().int().default(0),
+  available: z.boolean().default(true),
+});
+export const OptionAvailabilityInput = z.object({ available: z.boolean() });
+export const OptionGroupInput = z.object({
+  name: str(60).min(1, 'Nhập tên nhóm tùy chọn'),
+  selectType: z.enum(['single', 'multi']).default('single'),
+  required: z.boolean().default(false),
+  minSelect: z.coerce.number().int().min(0).max(50).default(0),
+  maxSelect: z.coerce.number().int().min(0).max(50).default(0),
+  sort: z.coerce.number().int().default(0),
+  active: z.boolean().default(true),
+  options: z.array(OptionInput).max(50).default([]),
+});
+export interface OptionDto {
+  id: string;
+  name: string;
+  priceDelta: number;
+  sort: number;
+  available: boolean; // hết topping → khóa riêng lựa chọn này (BR-07)
+}
+export interface OptionGroupDto {
+  id: string;
+  name: string;
+  selectType: 'single' | 'multi';
+  required: boolean;
+  minSelect: number;
+  maxSelect: number;
+  sort: number;
+  active: boolean;
+  options: OptionDto[];
+}
+
 export const MenuItemInput = z.object({
   categoryId: str(64).min(1, 'Chọn nhóm món'),
   name: str(120).min(1, 'Nhập tên món'),
   unit: str(20).default(''),
   price: money,
-  station: str(20).default('bep'),
+  station: str(20).default('quay_cafe'),
   noCook: z.boolean().default(false),
   available: z.boolean().default(true),
   prepMinutes: z.coerce.number().int().min(0).max(600).default(0),
@@ -69,16 +114,10 @@ export const MenuItemInput = z.object({
   note: str(300).default(''),
   sort: z.coerce.number().int().default(0),
   active: z.boolean().default(true),
-  options: z.array(MenuOptionInput).max(50).default([]),
+  variants: z.array(VariantInput).max(20).default([]),
+  optionGroupIds: z.array(str(64).min(1)).max(30).default([]),
 });
 export const AvailabilityInput = z.object({ available: z.boolean() });
-export interface MenuOptionDto {
-  id: string;
-  groupName: string;
-  name: string;
-  priceDelta: number;
-  sort: number;
-}
 export interface MenuItemDto {
   id: string;
   categoryId: string;
@@ -93,11 +132,25 @@ export interface MenuItemDto {
   note: string;
   sort: number;
   active: boolean;
-  options: MenuOptionDto[];
+  variants: ProductVariantDto[];
+  optionGroups: OptionGroupDto[];
 }
 
+// ---------- hình thức phục vụ (mục 1 đặc tả)
+export const SERVICE_MODES = ['tai_ban', 'tai_quay', 'tu_nhan', 'mang_ve'] as const;
+export type ServiceMode = (typeof SERVICE_MODES)[number] | 'giao_hang';
+export const SERVICE_MODE_LABELS: Record<ServiceMode, string> = {
+  tai_ban: 'Tại bàn',
+  tai_quay: 'Tại quầy',
+  tu_nhan: 'Tự nhận đồ',
+  mang_ve: 'Mang về',
+  giao_hang: 'Giao hàng',
+};
+/** Hình thức mặc định trả trước (mục 1): mọi hình thức trừ tại bàn. */
+export const prepaidByDefault = (m: ServiceMode) => m !== 'tai_ban';
+
 // ---------- sơ đồ bàn (table map)
-export type TableStatus = 'free' | 'serving' | 'bill' | 'cleaning' | 'locked';
+export type TableStatus = 'free' | 'serving' | 'bill' | 'paid' | 'cleaning' | 'locked';
 export interface MapTableDto {
   id: string;
   name: string;
@@ -106,8 +159,10 @@ export interface MapTableDto {
   sessionId: string | null;
   guests: number;
   openedAt: number | null;
-  total: number; // tạm tính của phiên (đồng)
-  pending: number; // số món chưa ra (đang chờ bếp/đang làm)
+  total: number; // tổng các đơn trong phiên (đồng)
+  unpaid: number; // phần chưa thanh toán
+  orders: number; // số đơn trong phiên
+  pending: number; // số ly chưa pha xong
 }
 export interface MapAreaDto {
   id: string;
@@ -118,170 +173,400 @@ export interface TableMapDto {
   areas: MapAreaDto[];
 }
 
-// ---------- phiên phục vụ + gọi món
+// ---------- phiên ngồi bàn
 export const OpenSessionInput = z.object({ tableId: str(64).min(1), guests: z.coerce.number().int().min(0).max(1000).default(0) });
-export const SelectedOptionInput = z.object({ name: str(60).min(1), priceDelta: z.coerce.number().int().min(-1_000_000).max(1_000_000).default(0) });
-export const AddItemsInput = z.object({
-  sessionId: str(64).min(1),
-  clientKey: str(64).min(1),
-  items: z
-    .array(
-      z.object({
-        itemId: str(64).min(1),
-        qty,
-        note: str(200).default(''),
-        options: z.array(SelectedOptionInput).max(20).default([]),
-      }),
-    )
-    .min(1, 'Chưa chọn món'),
-});
-export const EditItemInput = z.object({ qty: z.coerce.number().int().min(0).max(999).optional(), note: str(200).optional() });
-export const VoidItemInput = z.object({ qty, reason: str(200).default('') });
 export const MoveSessionInput = z.object({ tableId: str(64).min(1) }); // chuyển phiên sang bàn trống khác
 export const MergeTableInput = z.object({ tableId: str(64).min(1) }); // ghép thêm bàn vào phiên
+export const BillRequestInput = z.object({ requested: z.boolean() });
+export const CloseSessionInput = z.object({ force: z.boolean().default(false), reason: str(200).default('') });
 
-export type OrderItemStatus = 'void' | 'served' | 'ready' | 'cooking' | 'queued';
-export interface SelectedOptionDto {
-  name: string;
-  priceDelta: number;
-}
-export interface OrderItemDto {
+export interface SessionDto {
   id: string;
-  roundNo: number;
-  itemId: string;
-  name: string;
-  unitPrice: number;
-  options: SelectedOptionDto[];
-  optionsPrice: number;
-  qty: number;
-  note: string;
-  station: string;
-  noCook: boolean;
-  doneQty: number;
-  servedQty: number;
-  voidQty: number;
-  status: OrderItemStatus;
-  lineTotal: number; // (unitPrice+optionsPrice) * (qty - voidQty)
-  createdAt: number;
-}
-export interface OrderDto {
-  sessionId: string;
   code: string;
   status: 'open' | 'paying' | 'closed';
   guests: number;
   note: string;
   tables: { id: string; name: string }[];
   openedAt: number;
-  rounds: number;
-  items: OrderItemDto[];
-  subtotal: number;
+  closedAt: number | null;
+  orders: OrderDto[];
+  total: number;
+  unpaid: number;
 }
 
-// ---------- bếp (KDS)
-export type KdsView = 'dish' | 'table';
-export interface KdsTableRef {
-  sessionId: string;
-  orderItemId: string;
-  tableName: string;
-  pending: number;
-  note: string;
-}
-export interface KdsDishDto {
-  key: string; // name + station + options
+// ---------- đơn & ly
+/** Một ly gọi: món + size + các lựa chọn (đường / đá / topping…) + số lượng. */
+export const OrderLineInput = z.object({
+  itemId: str(64).min(1),
+  variantId: str(64).optional(),
+  optionIds: z.array(str(64).min(1)).max(30).default([]),
+  qty,
+  note: str(200).default(''),
+});
+export const CreateOrderInput = z.object({
+  clientKey: str(64).min(1),
+  serviceMode: z.enum(['tai_ban', 'tai_quay', 'tu_nhan', 'mang_ve']),
+  sessionId: str(64).optional(),
+  tableId: str(64).optional(),
+  customerName: str(80).default(''),
+  note: str(300).default(''),
+  /** true: giữ lại, chưa gửi quầy pha chế (lưu nháp / chờ thu tiền trước). */
+  hold: z.boolean().default(false),
+  items: z.array(OrderLineInput).max(100).default([]),
+});
+export const AddItemsInput = z.object({
+  clientKey: str(64).min(1),
+  hold: z.boolean().default(false),
+  items: z.array(OrderLineInput).min(1, 'Chưa chọn món').max(100),
+});
+/** Sửa ly chưa pha: số lượng, ghi chú, đổi size / tùy chọn (BR-02). */
+export const EditItemInput = z.object({
+  qty: z.coerce.number().int().min(1).max(999).optional(),
+  note: str(200).optional(),
+  variantId: str(64).optional(),
+  optionIds: z.array(str(64).min(1)).max(30).optional(),
+  reason: str(200).default(''),
+});
+export const VoidItemInput = z.object({ qty, reason: str(200).min(1, 'Nhập lý do hủy') });
+/** Đổi đồ uống (BR-05): hủy qty ly cũ, thêm ly mới trong cùng đơn. */
+export const SwapItemInput = z.object({ clientKey: str(64).min(1), qty, reason: str(200).min(1, 'Nhập lý do đổi'), line: OrderLineInput.omit({ qty: true }) });
+export const CancelOrderInput = z.object({ reason: str(200).min(1, 'Nhập lý do hủy đơn') });
+/** Mang về → ngồi tại bàn (BR-15). */
+export const AttachTableInput = z.object({ tableId: str(64).min(1) });
+/** Tách một phần ly sang đơn mới trong cùng phiên (trả riêng — BR-19). */
+export const SplitOrderInput = z.object({ items: z.array(z.object({ orderItemId: str(64).min(1), qty })).min(1, 'Chưa chọn ly để tách') });
+export const MergeOrderInput = z.object({ fromOrderId: str(64).min(1) });
+export const OrderNoteInput = z.object({ note: str(300).default(''), customerName: str(80).default('') });
+
+export type OrderStatus = 'draft' | 'placed' | 'done' | 'handed' | 'cancelled';
+export type PayStatus = 'unpaid' | 'partial' | 'paid' | 'refunded';
+export type OrderItemStatus = 'held' | 'queued' | 'making' | 'ready' | 'served' | 'void';
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = { draft: 'Nháp', placed: 'Đang pha', done: 'Chờ giao', handed: 'Đã giao', cancelled: 'Đã hủy' };
+export const PAY_STATUS_LABELS: Record<PayStatus, string> = { unpaid: 'Chưa trả', partial: 'Trả một phần', paid: 'Đã trả', refunded: 'Đã hoàn tiền' };
+
+export interface SelectedOptionDto {
+  groupName: string;
   name: string;
-  station: string;
-  options: SelectedOptionDto[];
-  totalPending: number;
-  tables: KdsTableRef[];
+  priceDelta: number;
 }
-export interface KdsItemDto {
-  orderItemId: string;
+export interface OrderItemDto {
+  id: string;
+  roundNo: number;
+  held: boolean;
+  itemId: string;
   name: string;
-  station: string;
+  variantId: string | null;
+  variantName: string;
+  unitPrice: number;
   options: SelectedOptionDto[];
-  note: string;
+  optionsPrice: number;
   qty: number;
-  doneQty: number;
+  note: string;
+  station: string;
+  noPrep: boolean;
+  madeQty: number;
+  servedQty: number;
+  voidQty: number;
+  labelPrints: number;
+  status: OrderItemStatus;
+  lineTotal: number; // (unitPrice+optionsPrice) * (qty - voidQty)
+  createdAt: number;
+}
+export interface OrderDto {
+  id: string;
+  code: string;
+  pickupNo: number;
+  serviceMode: ServiceMode;
+  sessionId: string | null;
+  tableNames: string[];
+  parentOrderId: string | null;
+  status: OrderStatus;
+  payStatus: PayStatus;
+  customerName: string;
+  note: string;
+  items: OrderItemDto[];
+  total: number;
+  paid: number; // đã thu (đã xác nhận) trừ hoàn tiền
+  refundDue: number; // đã thu nhiều hơn giá trị hiện tại (hủy ly sau khi trả)
+  openInvoiceId: string | null;
+  invoiceIds: string[];
+  createdBy: string;
+  createdAt: number;
+  cancelReason: string;
+}
+export interface OrderRowDto {
+  id: string;
+  code: string;
+  pickupNo: number;
+  serviceMode: ServiceMode;
+  tableNames: string[];
+  status: OrderStatus;
+  payStatus: PayStatus;
+  cups: number;
+  total: number;
+  paid: number;
+  createdBy: string;
+  createdAt: number;
+  note: string;
+}
+export const OrderQuery = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  mode: z.enum(['tai_ban', 'tai_quay', 'tu_nhan', 'mang_ve', 'giao_hang']).optional(),
+  status: z.enum(['draft', 'placed', 'done', 'handed', 'cancelled']).optional(),
+  pay: z.enum(['unpaid', 'partial', 'paid', 'refunded']).optional(),
+  q: str(60).optional(),
+  limit: z.coerce.number().int().min(1).max(2000).default(300),
+});
+
+// ---------- quầy pha chế (BDS) — ba chế độ xem cùng một nguồn dữ liệu
+export type BdsView = 'order' | 'table' | 'dish';
+export interface BdsItemDto {
+  orderItemId: string;
+  orderId: string;
+  orderCode: string;
+  pickupNo: number;
+  serviceMode: ServiceMode;
+  tableName: string;
+  name: string;
+  variantName: string;
+  station: string;
+  options: SelectedOptionDto[];
+  note: string;
+  qty: number; // qty - void
+  madeQty: number;
   pending: number;
   waitingMs: number;
 }
-export interface KdsTableGroupDto {
-  sessionId: string;
+export interface BdsOrderGroupDto {
+  orderId: string;
+  code: string;
+  pickupNo: number;
+  serviceMode: ServiceMode;
   tableName: string;
-  openedAt: number;
-  items: KdsItemDto[];
+  payStatus: PayStatus;
+  sentAt: number;
+  items: BdsItemDto[];
 }
-export interface KdsDto {
-  totalPending: number;
-  dishes: KdsDishDto[];
-  tables: KdsTableGroupDto[];
-}
-export const MarkDoneInput = z.object({ orderItemId: str(64).min(1), qty });
-export const ServeInput = z.object({ orderItemId: str(64).min(1), qty });
-
-// ---------- ra đồ: danh sách món đã làm xong chờ mang ra bàn
-export interface ReadyItemDto {
-  orderItemId: string;
-  sessionId: string;
+export interface BdsTableGroupDto {
+  key: string; // session id hoặc "mode:..." cho đơn không gắn bàn
   tableName: string;
+  since: number;
+  items: BdsItemDto[];
+}
+export interface BdsDishDto {
+  key: string; // tên + size + tùy chọn + trạm
   name: string;
+  variantName: string;
   station: string;
   options: SelectedOptionDto[];
+  totalPending: number;
+  refs: BdsItemDto[];
+}
+export interface BdsDto {
+  totalPending: number;
+  orders: BdsOrderGroupDto[];
+  tables: BdsTableGroupDto[];
+  dishes: BdsDishDto[];
+}
+export const PrepBatchInput = z.object({ items: z.array(z.object({ orderItemId: str(64).min(1), qty })).min(1).max(200) });
+export const UndoMadeInput = z.object({ orderItemId: str(64).min(1), qty, reason: str(200).min(1, 'Nhập lý do') });
+export const ServeBatchInput = PrepBatchInput;
+
+// ---------- ra đồ & gọi số
+export interface ServingItemDto {
+  orderItemId: string;
+  name: string;
+  variantName: string;
+  options: SelectedOptionDto[];
   note: string;
-  readyQty: number; // doneQty - servedQty
+  readyQty: number; // madeQty - servedQty
+  remainingQty: number; // còn chưa giao (kể cả chưa pha)
+}
+export interface ServingOrderDto {
+  orderId: string;
+  code: string;
+  pickupNo: number;
+  serviceMode: ServiceMode;
+  tableName: string;
+  payStatus: PayStatus;
+  customerName: string;
+  items: ServingItemDto[];
+  readyAll: boolean; // mọi ly còn lại đã pha xong
+}
+export interface PickupBoardDto {
+  making: { pickupNo: number; code: string }[];
+  ready: { pickupNo: number; code: string; customerName: string; readyAt: number }[];
 }
 
+// ---------- tem cốc (1 tem / ly)
+export interface CupLabelDto {
+  orderItemId: string;
+  orderCode: string;
+  pickupNo: number;
+  where: string; // tên bàn hoặc hình thức
+  name: string;
+  variantName: string;
+  options: SelectedOptionDto[];
+  note: string;
+  index: number; // 1..n
+  total: number; // n ly trong đơn
+  createdAt: number;
+  staff: string;
+}
+export const LabelPrintedInput = z.object({ orderItemId: str(64).optional() });
+
 // ---------- thanh toán
-export const PayInput = z.object({
-  sessionId: str(64).min(1),
-  clientKey: str(64).min(1),
-  discount: money.default(0),
-  note: str(200).default(''),
-  payments: z
-    .array(z.object({ method: z.enum(['cash', 'transfer', 'card']), amount: money }))
-    .min(1, 'Chưa nhập tiền thu'),
+export const PAY_METHODS = ['cash', 'transfer', 'qr', 'card'] as const;
+export type PayMethod = (typeof PAY_METHODS)[number];
+export const PAY_METHOD_LABELS: Record<PayMethod, string> = { cash: 'Tiền mặt', transfer: 'Chuyển khoản', qr: 'Quét QR', card: 'Thẻ' };
+export const PaymentLineInput = z.object({
+  method: z.enum(PAY_METHODS),
+  amount: money.refine((n) => n > 0, 'Số tiền phải lớn hơn 0'),
+  /** Chuyển khoản / QR: chỉ tính là đã thu khi nhân viên xác nhận tiền về (BR-16). */
+  confirmed: z.boolean().default(false),
+  ref: str(80).default(''),
 });
+export const CreateInvoiceInput = z.object({
+  clientKey: str(64).min(1),
+  orderIds: z.array(str(64).min(1)).min(1).max(20),
+  discount: money.default(0),
+  discountReason: str(200).default(''),
+  note: str(200).default(''),
+  payments: z.array(PaymentLineInput).max(10).default([]),
+});
+export const AddPaymentInput = PaymentLineInput.extend({ clientKey: str(64).min(1) });
+export const RefundInput = z.object({ clientKey: str(64).min(1), amount: money.refine((n) => n > 0, 'Số tiền phải lớn hơn 0'), method: z.enum(PAY_METHODS).default('cash'), reason: str(200).min(1, 'Nhập lý do hoàn tiền') });
+export const VoidInvoiceInput = z.object({ reason: str(200).min(1, 'Nhập lý do hủy hóa đơn') });
+
 export interface BillLineDto {
   name: string;
+  variantName: string;
   options: SelectedOptionDto[];
   qty: number;
   unitPrice: number;
   amount: number;
 }
 export interface BillDto {
-  sessionId: string;
-  code: string;
+  orderIds: string[];
+  codes: string[];
   tableNames: string[];
-  guests: number;
   lines: BillLineDto[];
   subtotal: number;
-  servedAll: boolean; // mọi món đã ra chưa (cảnh báo nếu còn món chờ)
-  pendingCount: number;
+  unservedCount: number; // số ly chưa giao (cảnh báo, không chặn — thanh toán độc lập pha chế)
+}
+export interface PaymentDto {
+  id: string;
+  method: PayMethod;
+  amount: number; // áp vào hóa đơn
+  tendered: number; // khách đưa
+  status: 'confirmed' | 'pending' | 'cancelled';
+  ref: string;
+  createdAt: number;
+  confirmedAt: number | null;
 }
 export interface InvoiceDto {
   id: string;
   code: string;
-  sessionId: string;
+  orderIds: string[];
+  orderCodes: string[];
+  pickupNos: number[];
   status: 'open' | 'paid' | 'void';
   tableNames: string[];
   lines: BillLineDto[];
   subtotal: number;
   discount: number;
+  discountReason: string;
   total: number;
-  paid: number;
+  paid: number; // tổng đã xác nhận
+  pending: number; // tổng chờ xác nhận (QR / chuyển khoản)
+  refunded: number;
   change: number;
-  payments: { method: 'cash' | 'transfer' | 'card'; amount: number }[];
+  due: number; // còn phải thu
+  payments: PaymentDto[];
+  refunds: { amount: number; method: PayMethod; reason: string; createdAt: number }[];
   note: string;
   createdAt: number;
   paidAt: number | null;
+  createdBy: string;
 }
 
-// ---------- báo cáo tổng quan
+// ---------- ca làm & đối soát
+export const OpenShiftInput = z.object({ openingCash: money.default(0), note: str(200).default('') });
+export const CloseShiftInput = z.object({ countedCash: money, note: str(300).default(''), force: z.boolean().default(false) });
+export interface ShiftSummaryDto {
+  cashIn: number;
+  cashRefund: number;
+  transfer: number;
+  qr: number;
+  card: number;
+  pendingCount: number; // QR / chuyển khoản chưa xác nhận
+  invoices: number;
+  revenue: number;
+  discount: number;
+  unhandedOrders: number; // đơn chưa giao (BR-17)
+  unpaidOrders: number;
+  expectedCash: number;
+}
+export interface ShiftDto {
+  id: string;
+  code: string;
+  status: 'open' | 'closed';
+  openingCash: number;
+  countedCash: number | null;
+  expectedCash: number | null;
+  diff: number | null;
+  note: string;
+  openedBy: string;
+  openedAt: number;
+  closedBy: string | null;
+  closedAt: number | null;
+  summary: ShiftSummaryDto;
+}
+
+// ---------- báo cáo
 export interface DashboardDto {
   revenueToday: number;
-  tableTurns: number;
-  openSessions: number;
-  pendingKitchen: number;
+  ordersToday: number;
+  cupsToday: number;
+  avgOrder: number;
+  tablesInUse: number;
+  pendingPrep: number;
   byHour: { hour: number; revenue: number }[];
   topItems: { name: string; qty: number; amount: number }[];
+}
+export const RangeQuery = z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
+export interface ReportDto {
+  from: string;
+  to: string;
+  revenue: number; // đã thu − hoàn tiền
+  invoices: number;
+  orders: number;
+  cancelledOrders: number;
+  cups: number;
+  avgOrder: number;
+  discount: number;
+  refunds: number;
+  byMethod: Record<PayMethod, number>;
+  byMode: { mode: ServiceMode; orders: number; amount: number }[];
+  byDay: { day: string; orders: number; revenue: number }[];
+  byHour: { hour: number; revenue: number }[];
+  topItems: { name: string; qty: number; amount: number }[];
+  voids: { qty: number; amount: number };
+}
+export const AuditQuery = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  kind: z.enum(['all', 'void', 'discount', 'payment', 'refund', 'edit', 'cancel']).default('all'),
+  limit: z.coerce.number().int().min(1).max(5000).default(500),
+});
+export interface AuditRowDto {
+  id: string;
+  action: string;
+  entityType: string | null;
+  entityId: string | null;
+  user: string;
+  reason: string;
+  detail: string;
+  createdAt: number;
 }

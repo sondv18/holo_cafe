@@ -1,7 +1,7 @@
 # Tài liệu HOLO Cafe
 
 Phần mềm quản lý quán cafe / trà sữa / nước ép, thuộc bộ HOLO (cùng khuôn với HOLO Eat,
-HOLO POS, HOLO Salon, HOLO Content). **Đang dựng khung — nghiệp vụ đã chốt ở các tài liệu dưới.**
+HOLO POS, HOLO Salon, HOLO Content). **Bản 0.1 (MVP Giai đoạn 1) đã xong; nghiệp vụ chốt ở các tài liệu dưới.**
 
 | Tài liệu | Nội dung |
 |---|---|

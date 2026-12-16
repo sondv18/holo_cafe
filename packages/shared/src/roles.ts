@@ -32,7 +32,9 @@ export type Permission =
   | 'menu.manage' // thực đơn, nhóm món, size, tùy chọn, giá, còn/hết
   | 'venue.manage' // khu vực, bàn
   | 'settings.manage' // cài đặt quán
-  | 'users.manage'; // tài khoản đăng nhập
+  | 'users.manage' // tài khoản đăng nhập
+  | 'shift.manage' // mở / đóng ca, đối soát tiền
+  | 'audit.view'; // lịch sử sửa / hủy / giảm giá / hoàn tiền
 
 const MATRIX: Record<SystemRole, Permission[]> = {
   owner: [
@@ -54,6 +56,8 @@ const MATRIX: Record<SystemRole, Permission[]> = {
     'venue.manage',
     'settings.manage',
     'users.manage',
+    'shift.manage',
+    'audit.view',
   ],
   manager: [
     'table.view',
@@ -72,6 +76,8 @@ const MATRIX: Record<SystemRole, Permission[]> = {
     'report.view',
     'menu.manage',
     'venue.manage',
+    'shift.manage',
+    'audit.view',
   ],
   cashier: [
     'table.view',
@@ -83,6 +89,7 @@ const MATRIX: Record<SystemRole, Permission[]> = {
     'label.print',
     'payment.process',
     'clean.confirm',
+    'shift.manage',
   ],
   waiter: ['table.view', 'table.manage', 'order.create', 'order.edit', 'serve.confirm', 'label.print', 'clean.confirm'],
   barista: ['prep.view', 'prep.update', 'serve.confirm', 'label.print'],

@@ -1,6 +1,6 @@
 # HOLO Cafe — ghi chú cho Claude
 
-- Phần mềm quản lý quán cafe / trà sữa / nước ép. **Đang dựng khung; đặc tả nghiệp vụ ở `docs/`.**
+- Phần mềm quản lý quán cafe / trà sữa / nước ép. **Bản 0.1 = MVP Giai đoạn 1** (`docs/release-notes/v0.1.0.md`); đặc tả ở `docs/`.
 - 4 lõi: **đơn/đồ uống — bàn & khu vực — quầy pha chế (BDS) — giao đồ & thanh toán**. Mỗi ly theo dõi
   số lượng theo trạng thái (`qty`/`made_qty`/`served_qty`/`void_qty`), không dùng một trạng thái cho cả
   dòng. Hai ly khác size/đường/đá/topping là hai dòng riêng (BR‑01). Nghiệp vụ & mã quy tắc (BR) ở

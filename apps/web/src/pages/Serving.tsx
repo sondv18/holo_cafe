@@ -1,50 +1,95 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Ra đồ: danh sách món bếp đã làm xong, chờ nhân viên mang ra bàn và xác nhận đã phục vụ.
+// Ra đồ: các đơn có ly đã pha xong chờ giao. Giao từng phần (BR-10) hoặc cả đơn; số nhận đồ hiện trên
+// màn gọi số (mở /tv trên TV hoặc màn hình phụ).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { STATION_LABELS, type ReadyItemDto } from '@cafe/shared';
+import type { ServingOrderDto } from '@cafe/shared';
+import { Monitor, Printer } from 'lucide-react';
 import { api, errMsg } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
-import { toast } from '../lib/store.ts';
-import { Badge, Button, Empty, Loading, PageHeader } from '../components/ui.tsx';
+import { printUrl } from '../lib/print.ts';
+import { toast, useApp } from '../lib/store.ts';
+import { Badge, Button, Card, Empty, Loading, PageHeader, cx } from '../components/ui.tsx';
+import { PayBadge, modeLabel, optText } from '../components/cafe.tsx';
 
 export default function Serving() {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['serving'], queryFn: () => api.get<ReadyItemDto[]>('/serving'), refetchInterval: 8_000 });
+  const can = useApp((s) => s.can);
+  const q = useQuery({ queryKey: ['serving'], queryFn: () => api.get<ServingOrderDto[]>('/serving'), refetchInterval: 10_000 });
   const serve = useMutation({
-    mutationFn: ({ id, qty }: { id: string; qty: number }) => api.post('/serving/serve', { orderItemId: id, qty }),
+    mutationFn: (items: { orderItemId: string; qty: number }[]) => api.post('/serving/serve', { items }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['serving'] });
-      void qc.invalidateQueries({ queryKey: ['kitchen'] });
-      toast(t('Đã mang ra bàn'));
+      toast(t('Đã giao'));
     },
     onError: (e) => toast(errMsg(e), 'error'),
   });
-  const station = (s: string) => t(STATION_LABELS[s] ?? s);
+  const list = q.data ?? [];
   return (
     <div>
-      <PageHeader title={t('Ra đồ')} subtitle={q.data ? t('{n} món sẵn sàng mang ra', { n: q.data.reduce((s, x) => s + x.readyQty, 0) }) : ''} />
+      <PageHeader
+        title={t('Ra đồ & gọi số')}
+        subtitle={t('Ly đã pha xong chờ giao cho khách')}
+        actions={
+          <a href="/tv" target="_blank" rel="noopener">
+            <Button size="sm" variant="outline">
+              <Monitor size={16} /> {t('Mở màn gọi số (TV)')}
+            </Button>
+          </a>
+        }
+      />
       {!q.data ? (
         <Loading />
-      ) : q.data.length === 0 ? (
-        <Empty title={t('Chưa có món nào chờ mang ra')} />
+      ) : list.length === 0 ? (
+        <Empty title={t('Chưa có ly nào chờ giao')} />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {q.data.map((it) => (
-            <div key={it.orderItemId} className="rounded-xl border border-sky-200 bg-sky-50/50 p-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-semibold text-slate-900">{it.name} <span className="text-sky-700">× {it.readyQty}</span></div>
-                  {it.options.length > 0 && <div className="text-xs text-slate-500">{it.options.map((o) => o.name).join(', ')}</div>}
-                  {it.note && <div className="text-xs text-amber-600">{it.note}</div>}
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {list.map((o) => {
+            const ready = o.items.filter((i) => i.readyQty > 0).map((i) => ({ orderItemId: i.orderItemId, qty: i.readyQty }));
+            return (
+              <Card key={o.orderId} className={cx(o.readyAll && 'ring-2 ring-emerald-300')}>
+                <div className="flex items-start gap-3 border-b border-slate-100 pb-2">
+                  <span className="text-4xl font-bold text-brand-700">{o.pickupNo}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold">{o.tableName || modeLabel(o.serviceMode)}</div>
+                    <div className="flex flex-wrap items-center gap-1 text-xs text-slate-500">
+                      {o.code}
+                      {o.customerName && ` · ${o.customerName}`} <PayBadge s={o.payStatus} />
+                      {o.readyAll ? <Badge color="emerald">{t('Đủ đồ')}</Badge> : <Badge color="amber">{t('Còn ly đang pha')}</Badge>}
+                    </div>
+                  </div>
+                  {can('label.print') && (
+                    <Button size="xs" variant="ghost" title={t('In tem')} onClick={() => void printUrl(`/print/labels/${o.orderId}`)}>
+                      <Printer size={14} />
+                    </Button>
+                  )}
                 </div>
-                <Badge color="violet">{station(it.station)}</Badge>
-              </div>
-              <div className="mt-2 flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-600">{it.tableName}</span>
-                <Button size="sm" onClick={() => serve.mutate({ id: it.orderItemId, qty: it.readyQty })}>{t('Đã mang ra')}</Button>
-              </div>
-            </div>
-          ))}
+                <div className="divide-y divide-slate-100">
+                  {o.items.map((it) => (
+                    <div key={it.orderItemId} className="flex items-center gap-2 py-2 text-sm">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-medium">{it.name}</div>
+                        {optText(it.variantName, it.options) && <div className="text-xs text-slate-500">{optText(it.variantName, it.options)}</div>}
+                        {it.note && <div className="text-xs text-amber-600">{it.note}</div>}
+                      </div>
+                      <span className="text-xs text-slate-500">
+                        {t('sẵn {n}/{m}', { n: it.readyQty, m: it.remainingQty })}
+                      </span>
+                      {it.readyQty > 0 && (
+                        <Button size="xs" variant="outline" disabled={serve.isPending} onClick={() => serve.mutate([{ orderItemId: it.orderItemId, qty: it.readyQty }])}>
+                          {t('Giao')}
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {ready.length > 0 && (
+                  <Button className="mt-2 w-full" disabled={serve.isPending} onClick={() => serve.mutate(ready)}>
+                    {o.readyAll ? t('Giao cả đơn') : t('Giao phần đã xong')}
+                  </Button>
+                )}
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>

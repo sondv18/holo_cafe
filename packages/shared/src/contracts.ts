@@ -66,5 +66,10 @@ export const ShopInput = z.object({
   autoPrint: z.boolean().default(false),
   /** Lời cảm ơn cuối phiếu in. */
   receiptFooter: str(200).default(''),
+  /** Hình thức phục vụ đang bật (mục 1 đặc tả). */
+  serviceModes: z.array(z.enum(['tai_ban', 'tai_quay', 'tu_nhan', 'mang_ve'])).min(1, 'Bật ít nhất một hình thức phục vụ').default(['tai_ban', 'tai_quay', 'tu_nhan', 'mang_ve']),
+  /** Khổ tem cốc (mm) và có tự in tem khi gửi pha chế không. */
+  labelSize: z.enum(['40x30', '50x30', '58x40']).default('50x30'),
+  labelAutoPrint: z.boolean().default(false),
 });
 export type ShopDto = z.infer<typeof ShopInput>;

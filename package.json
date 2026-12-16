@@ -1,9 +1,9 @@
 {
   "name": "holo-cafe",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "HOLO Cafe - quản lý quán cắt tóc: xoay tua thợ, phiếu dịch vụ, tiền công, thu chi; chạy trên máy hoặc trên VPS",
+  "description": "HOLO Cafe - quản lý quán cafe, trà sữa, nước ép: bán tại quầy và tại bàn, size và tùy chọn, quầy pha chế, gọi số, tem cốc, thanh toán, đối soát ca; chạy trên máy hoặc trên VPS",
   "license": "GPL-3.0-or-later",
   "packageManager": "pnpm@10.34.10",
   "engines": {

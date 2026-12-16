@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Lõi 1 — quản lý bàn: khu vực, bàn, sơ đồ bàn và vòng đời phiên phục vụ
-// (mở bàn, chuyển bàn, ghép bàn, khóa bàn, dọn bàn).
+// (mở bàn, chuyển bàn, ghép bàn, khóa bàn, khách rời bàn, dọn bàn). Trạng thái bàn suy ra (BR-04).
 import type { z } from 'zod';
-import type { AreaDto, AreaInput, MapAreaDto, OrderDto, TableDto, TableInput, TableLockInput, TableMapDto, TableStatus } from '@cafe/shared';
+import type { AreaDto, AreaInput, MapAreaDto, SessionDto, TableDto, TableInput, TableLockInput, TableMapDto, TableStatus } from '@cafe/shared';
 import type { Actor, AppContext } from '../core/context.ts';
 import type { Row } from '../db/database.ts';
 import { badRequest, conflict, notFound } from '../core/errors.ts';
 import { uuidv7 } from '../core/ids.ts';
 import { requirePerm } from './perm.ts';
-import { shopDay } from './shop.ts';
-import { genCode, nextDailySeq, openSessionIdForTable, pendingQty, sessionSubtotal } from './common.ts';
-import { getOrder } from './orders.ts';
+import { openSessionIdForTable, orderMoney, pendingQty } from './common.ts';
+import { assertTableFree, openSessionTx, requireOpenSession, sessionDto } from './sessions.ts';
 
 const areaDto = (r: Row): AreaDto => ({ id: r.id, name: r.name, sort: r.sort, active: !!r.active });
 const tableDto = (r: Row): TableDto => ({
@@ -93,129 +92,166 @@ export function setLock(ctx: AppContext, actor: Actor, id: string, i: z.infer<ty
   return tableDto(ctx.db.get<Row>('SELECT * FROM dining_tables WHERE id = ?', id)!);
 }
 
-function statusOf(ctx: AppContext, t: Row, sessionByTable: Map<string, Row>): TableStatus {
-  const s = sessionByTable.get(t.id);
-  if (s) return s.status === 'paying' ? 'bill' : 'serving';
+interface SessAgg {
+  status: string;
+  guests: number;
+  openedAt: number;
+  total: number;
+  unpaid: number;
+  orders: number;
+  pending: number;
+}
+
+/** Tổng hợp một phiên: tổng tiền, phần chưa trả, số đơn, số ly chưa pha. */
+function aggSession(ctx: AppContext, s: Row): SessAgg {
+  const orders = ctx.db.all<Row>("SELECT id FROM orders WHERE session_id = ? AND status <> 'cancelled'", s.id);
+  let total = 0;
+  let unpaid = 0;
+  let pending = 0;
+  for (const o of orders) {
+    const m = orderMoney(ctx, o.id);
+    total += m.total;
+    unpaid += Math.max(0, m.total - m.paid);
+    for (const it of ctx.db.all<Row>('SELECT qty, void_qty, made_qty FROM order_items WHERE order_id = ? AND no_prep = 0', o.id)) pending += pendingQty(it);
+  }
+  return { status: s.status, guests: s.guests, openedAt: s.opened_at, total, unpaid, orders: orders.length, pending };
+}
+
+/**
+ * Trạng thái bàn (mục 2): phiên mở + đã yêu cầu tính tiền → Chờ thanh toán; phiên mở, có đơn và mọi đơn đã
+ * trả → Có khách (đã thanh toán); phiên mở khác → Đang phục vụ; không phiên + chờ dọn → Chờ dọn; khóa → Tạm khóa.
+ */
+function statusOf(t: Row, a: SessAgg | undefined): TableStatus {
+  if (a) {
+    if (a.status === 'paying') return 'bill';
+    if (a.orders > 0 && a.unpaid === 0) return 'paid';
+    return 'serving';
+  }
   if (t.needs_cleaning) return 'cleaning';
   if (t.locked) return 'locked';
   return 'free';
 }
 
-/** Sơ đồ bàn theo khu vực, kèm trạng thái và tạm tính của phiên đang mở. */
 export function tableMap(ctx: AppContext): TableMapDto {
   const areas = ctx.db.all<Row>('SELECT * FROM areas WHERE active = 1 ORDER BY sort, name COLLATE NOCASE');
   const tables = ctx.db.all<Row>('SELECT * FROM dining_tables WHERE active = 1 ORDER BY sort, name COLLATE NOCASE');
-  const links = ctx.db.all<Row>(
-    `SELECT st.table_id, s.id AS session_id, s.status, s.guests, s.opened_at
-     FROM session_tables st JOIN dining_sessions s ON s.id = st.session_id WHERE s.status IN ('open','paying')`,
-  );
-  const sessionByTable = new Map<string, Row>();
-  for (const l of links) sessionByTable.set(l.table_id, l);
-  const subtotalCache = new Map<string, number>();
-  const pendingCache = new Map<string, number>();
+  const links = ctx.db.all<Row>("SELECT st.table_id, s.* FROM session_tables st JOIN dining_sessions s ON s.id = st.session_id WHERE s.status IN ('open','paying')");
+  const agg = new Map<string, SessAgg>();
+  const sessionByTable = new Map<string, string>();
+  for (const l of links) {
+    sessionByTable.set(l.table_id, l.id);
+    if (!agg.has(l.id)) agg.set(l.id, aggSession(ctx, l));
+  }
   const result: MapAreaDto[] = areas.map((a) => ({
     id: a.id,
     name: a.name,
     tables: tables
       .filter((t) => t.area_id === a.id)
       .map((t) => {
-        const s = sessionByTable.get(t.id);
-        let total = 0;
-        let pending = 0;
-        if (s) {
-          if (!subtotalCache.has(s.session_id)) {
-            subtotalCache.set(s.session_id, sessionSubtotal(ctx, s.session_id));
-            const items = ctx.db.all<Row>('SELECT qty, void_qty, done_qty FROM order_items WHERE session_id = ?', s.session_id);
-            pendingCache.set(s.session_id, items.reduce((n, it) => n + pendingQty(it), 0));
-          }
-          total = subtotalCache.get(s.session_id)!;
-          pending = pendingCache.get(s.session_id)!;
-        }
+        const sid = sessionByTable.get(t.id) ?? null;
+        const g = sid ? agg.get(sid) : undefined;
         return {
           id: t.id,
           name: t.name,
           capacity: t.capacity,
-          status: statusOf(ctx, t, sessionByTable),
-          sessionId: s?.session_id ?? null,
-          guests: s?.guests ?? 0,
-          openedAt: s?.opened_at ?? null,
-          total,
-          pending,
+          status: statusOf(t, g),
+          sessionId: sid,
+          guests: g?.guests ?? 0,
+          openedAt: g?.openedAt ?? null,
+          total: g?.total ?? 0,
+          unpaid: g?.unpaid ?? 0,
+          orders: g?.orders ?? 0,
+          pending: g?.pending ?? 0,
         };
       }),
   }));
   return { areas: result };
 }
 
-function assertTableFree(ctx: AppContext, tableId: string): Row {
-  const t = ctx.db.get<Row>('SELECT * FROM dining_tables WHERE id = ?', tableId);
-  if (!t || !t.active) throw notFound('Bàn');
-  if (t.locked) throw conflict('TABLE_LOCKED', 'Bàn đang tạm khóa');
-  if (t.needs_cleaning) throw conflict('TABLE_DIRTY', 'Bàn chưa dọn, cần xác nhận dọn trước');
-  if (openSessionIdForTable(ctx, tableId)) throw conflict('TABLE_BUSY', 'Bàn đang có khách');
-  return t;
-}
-
-/** Mở bàn: tạo phiên phục vụ trên một bàn trống (BR-01: một bàn chỉ một phiên). */
-export function openSession(ctx: AppContext, actor: Actor, tableId: string, guests: number): OrderDto {
+/** Mở bàn: tạo phiên ngồi bàn trên bàn trống (một bàn một phiên — BR-13). */
+export function openSession(ctx: AppContext, actor: Actor, tableId: string, guests: number): SessionDto {
   requirePerm(actor, 'table.manage');
-  const day = shopDay(ctx);
-  const now = ctx.now();
   let sid = '';
   ctx.db.tx(() => {
-    assertTableFree(ctx, tableId);
-    sid = uuidv7();
-    const code = genCode('DS', day, nextDailySeq(ctx, 'session', day));
-    ctx.db.run(
-      'INSERT INTO dining_sessions(id, code, status, guests, opened_by, opened_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)',
-      sid,
-      code,
-      'open',
-      guests,
-      actor.userId,
-      now,
-      now,
-      now,
-    );
-    ctx.db.run('INSERT INTO session_tables(session_id, table_id) VALUES (?,?)', sid, tableId);
-    ctx.audit(actor, 'session.open', 'session', sid, { tableId, guests });
+    sid = openSessionTx(ctx, actor, tableId, guests);
   });
   ctx.notify('tables', 'orders');
-  return getOrder(ctx, sid);
+  return sessionDto(ctx, sid);
 }
 
-/** Chuyển phiên sang một bàn trống khác, giữ nguyên món và lịch sử (BR-05). */
-export function moveSession(ctx: AppContext, actor: Actor, sessionId: string, tableId: string): OrderDto {
+export function getSession(ctx: AppContext, actor: Actor, id: string): SessionDto {
+  requirePerm(actor, 'table.view');
+  return sessionDto(ctx, id);
+}
+
+/** Chuyển phiên sang bàn trống khác, giữ nguyên đơn & lịch sử. */
+export function moveSession(ctx: AppContext, actor: Actor, sessionId: string, tableId: string): SessionDto {
   requirePerm(actor, 'table.manage');
   ctx.db.tx(() => {
-    const s = ctx.db.get<Row>("SELECT * FROM dining_sessions WHERE id = ? AND status IN ('open','paying')", sessionId);
-    if (!s) throw notFound('Phiên phục vụ');
+    requireOpenSession(ctx, sessionId);
     assertTableFree(ctx, tableId);
+    const old = ctx.db.all<Row>('SELECT table_id FROM session_tables WHERE session_id = ?', sessionId).map((r) => r.table_id as string);
     ctx.db.run('DELETE FROM session_tables WHERE session_id = ?', sessionId);
     ctx.db.run('INSERT INTO session_tables(session_id, table_id) VALUES (?,?)', sessionId, tableId);
     ctx.db.run('UPDATE dining_sessions SET updated_at = ? WHERE id = ?', ctx.now(), sessionId);
-    ctx.audit(actor, 'session.move', 'session', sessionId, { tableId });
+    ctx.audit(actor, 'session.move', 'session', sessionId, { from: old, tableId });
   });
-  ctx.notify('tables', 'orders');
-  return getOrder(ctx, sessionId);
+  ctx.notify('tables', 'orders', 'prep');
+  return sessionDto(ctx, sessionId);
 }
 
-/** Ghép thêm một bàn trống vào phiên (nhóm khách ngồi nhiều bàn, dùng chung đơn) (BR-06). */
-export function mergeTable(ctx: AppContext, actor: Actor, sessionId: string, tableId: string): OrderDto {
+/** Ghép thêm một bàn trống vào phiên (nhóm khách ngồi nhiều bàn). */
+export function mergeTable(ctx: AppContext, actor: Actor, sessionId: string, tableId: string): SessionDto {
   requirePerm(actor, 'table.manage');
   ctx.db.tx(() => {
-    const s = ctx.db.get<Row>("SELECT * FROM dining_sessions WHERE id = ? AND status IN ('open','paying')", sessionId);
-    if (!s) throw notFound('Phiên phục vụ');
+    requireOpenSession(ctx, sessionId);
     assertTableFree(ctx, tableId);
     ctx.db.run('INSERT OR IGNORE INTO session_tables(session_id, table_id) VALUES (?,?)', sessionId, tableId);
     ctx.db.run('UPDATE dining_sessions SET updated_at = ? WHERE id = ?', ctx.now(), sessionId);
     ctx.audit(actor, 'session.merge', 'session', sessionId, { tableId });
   });
-  ctx.notify('tables', 'orders');
-  return getOrder(ctx, sessionId);
+  ctx.notify('tables', 'orders', 'prep');
+  return sessionDto(ctx, sessionId);
 }
 
-/** Xác nhận dọn bàn xong: bàn trở về trạng thái trống (BR-11/BR-12). */
+/** Khách yêu cầu tính tiền (bàn chuyển Chờ thanh toán) / bỏ yêu cầu. */
+export function requestBill(ctx: AppContext, actor: Actor, sessionId: string, requested: boolean): SessionDto {
+  requirePerm(actor, 'table.manage');
+  ctx.db.tx(() => {
+    requireOpenSession(ctx, sessionId);
+    ctx.db.run('UPDATE dining_sessions SET status = ?, updated_at = ? WHERE id = ?', requested ? 'paying' : 'open', ctx.now(), sessionId);
+    ctx.audit(actor, 'session.bill', 'session', sessionId, { requested });
+  });
+  ctx.notify('tables');
+  return sessionDto(ctx, sessionId);
+}
+
+/**
+ * Khách rời bàn: đóng phiên, các bàn chuyển Chờ dọn. Phiên không tự đóng khi trả tiền (BR-04).
+ * Còn đơn chưa trả → chặn, trừ khi quản lý xác nhận (force + lý do, cần quyền order.void).
+ */
+export function closeSession(ctx: AppContext, actor: Actor, sessionId: string, force: boolean, reason: string): SessionDto {
+  requirePerm(actor, 'clean.confirm');
+  ctx.db.tx(() => {
+    requireOpenSession(ctx, sessionId);
+    const unpaid = ctx.db.all<Row>("SELECT id, code FROM orders WHERE session_id = ? AND status NOT IN ('cancelled','draft') AND pay_status IN ('unpaid','partial')", sessionId);
+    if (unpaid.length && !force) throw conflict('SESSION_UNPAID', `Còn ${unpaid.length} đơn chưa thanh toán`, { orders: unpaid.map((o) => o.code) });
+    if (unpaid.length) {
+      requirePerm(actor, 'order.void');
+      if (!reason) throw badRequest('Nhập lý do cho khách rời bàn khi chưa thanh toán');
+    }
+    const now = ctx.now();
+    // Đơn nháp chưa gửi: hủy luôn
+    ctx.db.run("UPDATE orders SET status = 'cancelled', cancelled_by = ?, cancelled_at = ?, cancel_reason = 'Khách rời bàn' WHERE session_id = ? AND status = 'draft'", actor.userId, now, sessionId);
+    ctx.db.run("UPDATE dining_sessions SET status = 'closed', closed_by = ?, closed_at = ?, updated_at = ? WHERE id = ?", actor.userId, now, now, sessionId);
+    ctx.db.run('UPDATE dining_tables SET needs_cleaning = 1, updated_at = ? WHERE id IN (SELECT table_id FROM session_tables WHERE session_id = ?)', now, sessionId);
+    ctx.audit(actor, 'session.close', 'session', sessionId, { force, reason, unpaid: unpaid.map((o) => o.code) });
+  });
+  ctx.notify('tables', 'orders', 'prep');
+  return sessionDto(ctx, sessionId);
+}
+
+/** Xác nhận dọn bàn xong: bàn trở về Trống. */
 export function cleanTable(ctx: AppContext, actor: Actor, tableId: string): TableDto {
   requirePerm(actor, 'clean.confirm');
   const t = ctx.db.get<Row>('SELECT * FROM dining_tables WHERE id = ?', tableId);

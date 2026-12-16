@@ -14,10 +14,20 @@ import { SetupPage } from './pages/Setup.tsx';
 
 const Dashboard = lazy(() => import('./pages/Dashboard.tsx'));
 const TableMap = lazy(() => import('./pages/TableMap.tsx'));
-const Order = lazy(() => import('./pages/Order.tsx'));
+const Pos = lazy(() => import('./pages/Pos.tsx'));
+const TableSession = lazy(() => import('./pages/TableSession.tsx'));
+const OrderDetail = lazy(() => import('./pages/OrderDetail.tsx'));
+const Orders = lazy(() => import('./pages/Orders.tsx'));
 const Kitchen = lazy(() => import('./pages/Kitchen.tsx'));
 const Serving = lazy(() => import('./pages/Serving.tsx'));
+const PickupTv = lazy(() => import('./pages/PickupTv.tsx'));
 const Payment = lazy(() => import('./pages/Payment.tsx'));
+const Invoice = lazy(() => import('./pages/Invoice.tsx'));
+const Shift = lazy(() => import('./pages/Shift.tsx'));
+const Reports = lazy(() => import('./pages/Reports.tsx'));
+const Audit = lazy(() => import('./pages/Audit.tsx'));
+const PrintLabels = lazy(() => import('./pages/PrintLabels.tsx'));
+const PrintInvoice = lazy(() => import('./pages/PrintInvoice.tsx'));
 const MenuPage = lazy(() => import('./pages/Menu.tsx'));
 const Venue = lazy(() => import('./pages/Venue.tsx'));
 const Users = lazy(() => import('./pages/Users.tsx'));
@@ -91,8 +101,20 @@ export function App() {
       </>
     );
 
-  // Vào phần mềm: phục vụ/thu ngân tới Sơ đồ bàn; bếp tới màn Bếp; còn lại Tổng quan
-  const home = can('table.view') ? '/map' : can('prep.view') ? '/kitchen' : '/dashboard';
+  // Vào phần mềm: thu ngân/phục vụ tới POS; barista tới quầy pha chế; còn lại Tổng quan
+  const home = can('order.create') ? '/pos' : can('prep.view') ? '/kitchen' : can('table.view') ? '/map' : '/dashboard';
+  // Trang in (tem cốc, hóa đơn) và màn gọi số trên TV: không có khung menu
+  if (/^\/(print\/|tv$)/.test(location.pathname))
+    return (
+      <Suspense fallback={<Loading />}>
+        <Live />
+        <Routes>
+          <Route path="/tv" element={<PickupTv />} />
+          <Route path="/print/labels/:orderId" element={<PrintLabels />} />
+          <Route path="/print/invoice/:id" element={<PrintInvoice />} />
+        </Routes>
+      </Suspense>
+    );
   return (
     <>
       <Live />
@@ -101,10 +123,17 @@ export function App() {
           <Routes>
             <Route path="/" element={<Navigate to={home} replace />} />
             <Route path="/map" element={<TableMap />} />
-            <Route path="/order/:sessionId" element={<Order />} />
+            <Route path="/pos" element={<Pos />} />
+            <Route path="/session/:id" element={<TableSession />} />
+            <Route path="/orders" element={<Orders />} />
+            <Route path="/orders/:id" element={<OrderDetail />} />
             <Route path="/kitchen" element={<Kitchen />} />
             <Route path="/serving" element={<Serving />} />
-            <Route path="/pay/:sessionId" element={<Payment />} />
+            <Route path="/pay" element={<Payment />} />
+            <Route path="/invoice/:id" element={<Invoice />} />
+            <Route path="/shift" element={<Shift />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/audit" element={<Audit />} />
             <Route path="/menu" element={<MenuPage />} />
             <Route path="/venue" element={<Venue />} />
             <Route path="/users" element={<Users />} />

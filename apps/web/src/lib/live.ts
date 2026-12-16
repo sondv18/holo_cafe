@@ -5,9 +5,11 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 const KEYS: Record<string, string[][]> = {
-  tables: [['map'], ['tables'], ['order'], ['dashboard']],
-  orders: [['order'], ['map'], ['serving'], ['bill'], ['dashboard']],
-  prep: [['kitchen'], ['serving'], ['order'], ['map'], ['dashboard']],
+  tables: [['map'], ['tables'], ['order'], ['session'], ['dashboard']],
+  orders: [['order'], ['orders'], ['session'], ['map'], ['serving'], ['bill'], ['invoice'], ['prep'], ['pickup'], ['dashboard'], ['shift'], ['pending-payments']],
+  prep: [['prep'], ['serving'], ['order'], ['session'], ['map'], ['pickup'], ['dashboard']],
+  pickup: [['pickup'], ['serving']],
+  shift: [['shift'], ['pending-payments']],
   menu: [['menu-items'], ['menu-categories']],
 };
 
