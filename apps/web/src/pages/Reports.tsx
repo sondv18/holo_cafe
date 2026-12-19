@@ -26,14 +26,14 @@ export default function Reports() {
       <PageHeader
         title={t('Báo cáo')}
         actions={
-          <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2" data-tour="reports-range">
             <Field label={t('Từ ngày')}>
               <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
             </Field>
             <Field label={t('Đến ngày')}>
               <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
             </Field>
-            <Button variant="outline" onClick={() => download(`/reports/export?from=${from}&to=${to}`, 'bao-cao.xlsx').catch((e) => toast(errMsg(e), 'error'))}>
+            <Button data-tour="reports-export" variant="outline" onClick={() => download(`/reports/export?from=${from}&to=${to}`, 'bao-cao.xlsx').catch((e) => toast(errMsg(e), 'error'))}>
               <Download size={16} /> {t('Xuất Excel')}
             </Button>
           </div>
@@ -43,7 +43,7 @@ export default function Reports() {
         <Loading />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-tour="reports-stats">
             <Stat label={t('Doanh thu thực thu')} value={fmtVnd(r.revenue)} tone="text-emerald-600" />
             <Stat label={t('Số đơn / ly')} value={`${fmtNum(r.orders)} / ${fmtNum(r.cups)}`} />
             <Stat label={t('Trung bình mỗi đơn')} value={fmtVnd(r.avgOrder)} />

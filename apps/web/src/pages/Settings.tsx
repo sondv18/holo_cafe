@@ -11,6 +11,7 @@ import { toast, useApp } from '../lib/store.ts';
 import { Appearance } from '../components/Appearance.tsx';
 import { LegalSummary } from '../components/Terms.tsx';
 import { Button, Card, Field, Input, Loading, PageHeader, Select, Tabs } from '../components/ui.tsx';
+import { OnboardingSettingsCard } from '../onboarding/index.ts';
 
 type Tab = 'shop' | 'appearance' | 'account';
 
@@ -30,7 +31,14 @@ export default function Settings() {
       <PageHeader title={t('Cài đặt')} />
       <Tabs value={tab} onChange={setTab} items={items} />
       {tab === 'shop' && <Shop />}
-      {tab === 'appearance' && <Appearance />}
+      {tab === 'appearance' && (
+        <div className="space-y-4">
+          <div data-tour="settings-appearance">
+            <Appearance />
+          </div>
+          <OnboardingSettingsCard />
+        </div>
+      )}
       {tab === 'account' && (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <Account />
@@ -69,11 +77,12 @@ function Shop() {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-500">{t('Hiện trên giao diện và hóa đơn in.')}</p>
-        <Button onClick={save} loading={busy} disabled={!dirty}>
+        <Button onClick={save} loading={busy} disabled={!dirty} data-tour="settings-save">
           {dirty ? t('Lưu thay đổi') : t('Đã lưu')}
         </Button>
       </div>
       <div className="grid items-start gap-4 xl:grid-cols-2">
+        <div data-tour="settings-shop">
         <Card title={t('Thông tin quán')}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('Tên quán')} className="sm:col-span-2">
@@ -90,6 +99,8 @@ function Shop() {
             </Field>
           </div>
         </Card>
+        </div>
+        <div data-tour="settings-bank">
         <Card title={t('Tài khoản nhận chuyển khoản')}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('Mã BIN ngân hàng')} hint={t('6 chữ số theo chuẩn VietQR.')}>
@@ -103,6 +114,7 @@ function Shop() {
             </Field>
           </div>
         </Card>
+        </div>
         <Card title={t('In hóa đơn')}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('Khổ giấy máy in nhiệt')}>
@@ -119,6 +131,7 @@ function Shop() {
             </Field>
           </div>
         </Card>
+        <div data-tour="settings-modes">
         <Card title={t('Hình thức phục vụ')}>
           <div className="flex flex-wrap gap-4">
             {SERVICE_MODES.map((m) => (
@@ -134,6 +147,8 @@ function Shop() {
           </div>
           <p className="mt-2 text-xs text-slate-500">{t('Tại quầy, tự nhận, mang về mặc định thu tiền trước rồi mới gửi pha chế; tại bàn mặc định trả sau.')}</p>
         </Card>
+        </div>
+        <div data-tour="settings-labels">
         <Card title={t('Tem cốc')}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('Khổ tem (mm)')}>
@@ -148,6 +163,7 @@ function Shop() {
             </label>
           </div>
         </Card>
+        </div>
         <DataTools />
       </div>
     </div>

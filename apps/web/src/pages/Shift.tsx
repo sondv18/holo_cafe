@@ -71,6 +71,7 @@ export default function Shift() {
     <div className="space-y-4">
       <PageHeader title={t('Ca & đối soát')} subtitle={s ? `${s.code} · ${t('mở lúc')} ${fmtDateTime(s.openedAt)} · ${s.openedBy}` : t('Chưa mở ca')} />
       {!s ? (
+        <div data-tour="shift-open">
         <Card title={t('Mở ca')}>
           <div className="flex flex-wrap items-end gap-2">
             <Field label={t('Tiền mặt đầu ca')}>
@@ -81,9 +82,10 @@ export default function Shift() {
             </Button>
           </div>
         </Card>
+        </div>
       ) : (
         sum && (
-          <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="grid items-start gap-4 lg:grid-cols-2" data-tour="shift-current">
             <Card title={t('Trong ca')}>
               <L a={t('Tiền mặt đầu ca')} b={fmtVnd(s.openingCash)} />
               <L a={t('Thu tiền mặt')} b={fmtVnd(sum.cashIn)} />
@@ -143,6 +145,7 @@ export default function Shift() {
           </div>
         </Card>
       )}
+      <div data-tour="shift-history">
       <Card title={t('Các ca trước')}>
         {!hist.data ? (
           <Loading />
@@ -185,6 +188,7 @@ export default function Shift() {
           </div>
         )}
       </Card>
+      </div>
       {warn && (
         <Modal
           open

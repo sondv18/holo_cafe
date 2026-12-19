@@ -30,7 +30,7 @@ export default function Serving() {
         title={t('Ra đồ & gọi số')}
         subtitle={t('Ly đã pha xong chờ giao cho khách')}
         actions={
-          <a href="/tv" target="_blank" rel="noopener">
+          <a href="/tv" target="_blank" rel="noopener" data-tour="serving-tv">
             <Button size="sm" variant="outline">
               <Monitor size={16} /> {t('Mở màn gọi số (TV)')}
             </Button>

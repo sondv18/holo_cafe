@@ -7,6 +7,7 @@ import { t } from '../lib/i18n.ts';
 import { fmtNum, fmtVnd } from '../lib/format.ts';
 import { useApp } from '../lib/store.ts';
 import { Card, Empty, Loading, PageHeader } from '../components/ui.tsx';
+import { OnboardingChecklist } from '../onboarding/index.ts';
 
 export default function Dashboard() {
   const me = useApp((s) => s.me)!;
@@ -17,17 +18,18 @@ export default function Dashboard() {
   return (
     <div className="space-y-4">
       <PageHeader title={shop.data?.name ?? 'HOLO Cafe'} subtitle={`${me.fullName} · ${t(ROLE_LABELS[me.role])}`} />
+      <OnboardingChecklist />
       {!d ? (
         <Loading />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-tour="dash-stats">
             <Stat label={t('Doanh thu hôm nay')} value={fmtVnd(d.revenueToday)} tone="text-emerald-600" />
             <Stat label={t('Đơn · ly hôm nay')} value={`${fmtNum(d.ordersToday)} · ${fmtNum(d.cupsToday)}`} />
             <Stat label={t('Trung bình mỗi đơn')} value={fmtVnd(d.avgOrder)} />
             <Stat label={t('Bàn có khách · ly chờ pha')} value={`${fmtNum(d.tablesInUse)} · ${fmtNum(d.pendingPrep)}`} tone="text-amber-600" />
           </div>
-          <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="grid items-start gap-4 lg:grid-cols-2" data-tour="dash-charts">
             <Card title={t('Doanh thu theo giờ')}>
               {d.byHour.length === 0 ? (
                 <Empty title={t('Chưa có doanh thu hôm nay')} />

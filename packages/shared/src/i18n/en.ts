@@ -1099,4 +1099,7 @@ export const EN: Record<string, string> = {
   'Tên đăng nhập chỉ gồm chữ không dấu, số và . _ @ -': 'Username may only contain unaccented letters, digits and . _ @ -',
   'Mật khẩu tối thiểu 8 ký tự': 'Password must be at least 8 characters',
   'Bật ít nhất một hình thức phục vụ': 'Enable at least one service mode',
+
+  // Module Hướng dẫn (bản dịch nội dung tour ở apps/web/src/onboarding/i18n.en.ts)
+  'Hướng dẫn': 'Guide',
 };

@@ -54,7 +54,7 @@ export function LangSwitch({ dark, up, className }: { dark?: boolean; up?: boole
   }, [open]);
 
   return (
-    <div ref={ref} className={cx('relative shrink-0', className)}>
+    <div ref={ref} className={cx('relative shrink-0', className)} data-tour="lang-switch">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

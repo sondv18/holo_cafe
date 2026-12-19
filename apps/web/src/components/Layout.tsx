@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
-import { BarChart3, BellRing, BookOpen, ChefHat, Coffee, ExternalLink, Grid2x2, History, LayoutDashboard, LayoutGrid, LifeBuoy, LogOut, Menu, ReceiptText, Settings, ShoppingCart, UserCog, Wallet, X } from 'lucide-react';
+import { BarChart3, BellRing, BookOpen, ChefHat, Coffee, ExternalLink, GraduationCap, Grid2x2, History, LayoutDashboard, LayoutGrid, LifeBuoy, LogOut, Menu, ReceiptText, Settings, ShoppingCart, UserCog, Wallet, X } from 'lucide-react';
 import type { Permission } from '@cafe/shared';
 import { api, errMsg } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
@@ -35,6 +35,7 @@ export function Layout({ children }: { children: ReactNode }) {
     { to: '/venue', label: t('Khu vực & bàn'), icon: <Grid2x2 size={18} />, need: 'venue.manage' },
     { to: '/users', label: t('Nhân viên'), icon: <UserCog size={18} />, need: 'users.manage' },
     { to: '/settings', label: t('Cài đặt'), icon: <Settings size={18} /> },
+    { to: '/guide', label: t('Hướng dẫn'), icon: <GraduationCap size={18} /> },
   ];
   const items = all.filter((i) => !i.need || can(i.need));
 
@@ -44,7 +45,7 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   const nav = (
-    <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3">
+    <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3" data-tour="nav-main">
       {items.map((it) => (
         <NavLink
           key={it.to}
@@ -97,7 +98,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
         <span className="font-bold">HOLO Cafe</span>
       </Link>
-      <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-2">
+      <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-2" data-tour="nav-main">
         {items.map((it) => (
           <NavLink
             key={it.to}
@@ -152,7 +153,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         {horizontal && topBar}
         <header className="flex items-center gap-2 bg-menu-900 px-3 py-2 text-white lg:hidden print:hidden">
-          <button className="rounded p-2 hover:bg-white/10" onClick={() => setOpen(true)} aria-label={t('Mở menu')}>
+          <button className="rounded p-2 hover:bg-white/10" onClick={() => setOpen(true)} aria-label={t('Mở menu')} data-tour="nav-mobile-menu">
             <Menu size={20} />
           </button>
           <Link to="/" className="font-bold">

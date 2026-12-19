@@ -14,7 +14,9 @@ export default function Venue() {
   return (
     <div>
       <PageHeader title={t('Khu vực & bàn')} />
-      <Tabs value={tab} onChange={setTab} items={[{ id: 'areas', label: t('Khu vực') }, { id: 'tables', label: t('Bàn') }]} />
+      <div data-tour="venue-tabs">
+        <Tabs value={tab} onChange={setTab} items={[{ id: 'areas', label: t('Khu vực') }, { id: 'tables', label: t('Bàn') }]} />
+      </div>
       {tab === 'areas' ? <Areas /> : <Tables />}
     </div>
   );
@@ -37,7 +39,7 @@ function Areas() {
     onError: (e) => toast(errMsg(e), 'error'),
   });
   return (
-    <Card title={t('Danh sách khu vực')} actions={<Button size="sm" onClick={() => setF({ id: null, name: '', sort: 0, active: true })}><Plus size={16} /> {t('Thêm khu vực')}</Button>}>
+    <Card title={t('Danh sách khu vực')} actions={<Button size="sm" onClick={() => setF({ id: null, name: '', sort: 0, active: true })} data-tour="venue-add-area"><Plus size={16} /> {t('Thêm khu vực')}</Button>}>
       {!q.data ? <Loading /> : q.data.length === 0 ? <Empty title={t('Chưa có khu vực')} /> : (
         <div className="divide-y divide-slate-100">
           {q.data.map((a) => (

@@ -65,7 +65,7 @@ export default function Pos() {
           title={t('Bán hàng')}
           actions={
             can('table.view') && (
-              <Link to="/map">
+              <Link to="/map" data-tour="pos-to-map">
                 <Button variant="outline" size="sm">
                   {t('Khách ngồi bàn → Sơ đồ bàn')}
                 </Button>
@@ -73,11 +73,15 @@ export default function Pos() {
             )
           }
         />
-        <MenuGrid onPick={add} />
+        <div data-tour="pos-menu">
+          <MenuGrid onPick={add} />
+        </div>
       </div>
       <div className="space-y-4">
         <Card>
-          <Tabs value={cur} onChange={(m) => setMode(m)} items={modes.map((m) => ({ id: m, label: modeLabel(m) }))} />
+          <div data-tour="pos-modes">
+            <Tabs value={cur} onChange={(m) => setMode(m)} items={modes.map((m) => ({ id: m, label: modeLabel(m) }))} />
+          </div>
           <div className="grid grid-cols-2 gap-2">
             <Field label={t('Tên khách / số thẻ rung')}>
               <Input value={customer} onChange={(e) => setCustomer(e.target.value)} />
@@ -86,14 +90,14 @@ export default function Pos() {
               <Input value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
           </div>
-          <div className="mt-3">
+          <div className="mt-3" data-tour="pos-cart">
             <Cart lines={lines} setLines={setLines} onEdit={(l) => setPick({ item: l.item, line: l })} />
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
             <span className="text-slate-500">{t('Tổng {n} ly', { n: lines.reduce((n, l) => n + l.qty, 0) })}</span>
             <span className="text-2xl font-bold tabular-nums text-brand-700">{fmtVnd(total)}</span>
           </div>
-          <div className="mt-3 grid gap-2">
+          <div className="mt-3 grid gap-2" data-tour="pos-submit">
             {can('payment.process') && (
               <Button size="md" variant={prepaid ? 'primary' : 'outline'} disabled={!lines.length} loading={submit.isPending && submit.variables === 'pay'} onClick={() => submit.mutate('pay')}>
                 <CreditCard size={18} /> {t('Thu tiền rồi gửi pha chế')}
@@ -109,7 +113,9 @@ export default function Pos() {
             </div>
           </div>
         </Card>
-        <OpenOrders />
+        <div data-tour="pos-open-orders">
+          <OpenOrders />
+        </div>
       </div>
       {pick && (
         <OptionDialog

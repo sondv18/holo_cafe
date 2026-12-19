@@ -55,7 +55,7 @@ export default function TableMap() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t('Sơ đồ bàn')} subtitle={<Legend />} />
+      <PageHeader title={t('Sơ đồ bàn')} subtitle={<span data-tour="map-legend"><Legend /></span>} />
       {!q.data ? (
         <Loading />
       ) : q.data.areas.length === 0 ? (
@@ -70,7 +70,7 @@ export default function TableMap() {
           />
         )}
         {q.data.areas.filter((a) => area === 'all' || a.id === area).map((a) => (
-          <div key={a.id}>
+          <div key={a.id} data-tour="map-tables">
             <h3 className="mb-2 font-semibold text-slate-700">{a.name}</h3>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
               {a.tables.map((tb) => {

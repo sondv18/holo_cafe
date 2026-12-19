@@ -93,6 +93,7 @@ export default function Kitchen() {
         title={t('Quầy pha chế')}
         subtitle={d ? t('Còn {n} ly phải pha', { n: d.totalPending }) : ''}
         actions={
+          <div data-tour="kitchen-station">
           <Select value={station} onChange={(e) => pickStation(e.target.value)} className="w-44">
             <option value="">{t('Mọi trạm')}</option>
             {STATIONS.map((s) => (
@@ -101,8 +102,10 @@ export default function Kitchen() {
               </option>
             ))}
           </Select>
+          </div>
         }
       />
+      <div data-tour="kitchen-views">
       <Tabs
         value={view}
         onChange={pickView}
@@ -112,6 +115,7 @@ export default function Kitchen() {
           { id: 'dish', label: t('Theo món') },
         ]}
       />
+      </div>
       {!d ? (
         <Loading />
       ) : d.totalPending === 0 ? (

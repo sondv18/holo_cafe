@@ -15,7 +15,9 @@ export default function Menu() {
   return (
     <div>
       <PageHeader title={t('Thực đơn')} />
-      <Tabs value={tab} onChange={setTab} items={[{ id: 'items', label: t('Món ăn') }, { id: 'groups', label: t('Nhóm tùy chọn') }, { id: 'categories', label: t('Nhóm món') }]} />
+      <div data-tour="menu-tabs">
+        <Tabs value={tab} onChange={setTab} items={[{ id: 'items', label: t('Món ăn') }, { id: 'groups', label: t('Nhóm tùy chọn') }, { id: 'categories', label: t('Nhóm món') }]} />
+      </div>
       {tab === 'items' ? <Items /> : tab === 'groups' ? <OptionGroups /> : <Categories />}
     </div>
   );
@@ -211,7 +213,7 @@ function Items() {
   const openNew = () => setF({ id: null, categoryId: firstCat, name: '', unit: '', price: 0, station: 'quay_cafe', noCook: false, available: true, prepMinutes: 0, note: '', sort: 0, active: true, variants: [], optionGroupIds: [] });
   const priceLabel = (it: MenuItemDto) => (it.variants.length ? `${fmtVnd(Math.min(...it.variants.map((v) => v.price)))}+` : fmtVnd(it.price));
   return (
-    <Card title={t('Món ăn')} actions={<Button size="sm" disabled={!firstCat} onClick={openNew}><Plus size={16} /> {t('Thêm món')}</Button>}>
+    <Card title={t('Món ăn')} actions={<Button size="sm" disabled={!firstCat} onClick={openNew} data-tour="menu-add"><Plus size={16} /> {t('Thêm món')}</Button>}>
       {!q.data || !cats.data ? <Loading /> : !firstCat ? <Empty title={t('Hãy tạo nhóm món trước')} /> : q.data.length === 0 ? <Empty title={t('Chưa có món')} /> : (
         <div className="overflow-hidden rounded-lg border border-slate-200">
           <table className="w-full text-sm">
