@@ -26,10 +26,14 @@ function stamp(d = new Date()): string {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
+/** Tên file sao lưu: cf-<yyyymmdd-hhmmss>-<lý do>.db. Bản 0.1.0–0.1.1 đặt tên eat-… (sót từ khuôn HOLO Eat): vẫn liệt kê và dọn. */
+const BACKUP_RE = /^(?:cf|eat)-(\d{8}-\d{6})-.*\.db$/;
+const byStamp = (a: string, b: string) => (BACKUP_RE.exec(a)?.[1] ?? a).localeCompare(BACKUP_RE.exec(b)?.[1] ?? b);
+
 /** Tạo một bản sao lưu, trả đường dẫn file. */
 export function createBackup(db: Db, opts: BackupOptions, reason: BackupReason): string {
   fs.mkdirSync(opts.dir, { recursive: true });
-  const file = path.join(opts.dir, `eat-${stamp()}-${reason}.db`);
+  const file = path.join(opts.dir, `cf-${stamp()}-${reason}.db`);
   const tmp = `${file}.tmp`;
   fs.rmSync(tmp, { force: true });
   db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
@@ -41,8 +45,8 @@ export function createBackup(db: Db, opts: BackupOptions, reason: BackupReason):
 function prune(opts: BackupOptions, reason: BackupReason): void {
   const files = fs
     .readdirSync(opts.dir)
-    .filter((f) => f.startsWith('eat-') && f.endsWith(`-${reason}.db`))
-    .sort();
+    .filter((f) => BACKUP_RE.test(f) && f.endsWith(`-${reason}.db`))
+    .sort(byStamp);
   for (const f of files.slice(0, Math.max(0, files.length - opts.keep))) fs.rmSync(path.join(opts.dir, f), { force: true });
 }
 
@@ -50,7 +54,7 @@ export function listBackups(opts: BackupOptions): { name: string; size: number; 
   if (!fs.existsSync(opts.dir)) return [];
   return fs
     .readdirSync(opts.dir)
-    .filter((f) => /^eat-.*\.db$/.test(f))
+    .filter((f) => BACKUP_RE.test(f))
     .map((name) => {
       const st = fs.statSync(path.join(opts.dir, name));
       return { name, size: st.size, createdAt: st.mtimeMs };

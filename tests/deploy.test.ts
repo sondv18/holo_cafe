@@ -68,13 +68,26 @@ describe('backup', () => {
     db.close();
 
     const names = listBackups(opts).map((b) => b.name);
+    // bản mới đặt tên cf-…; bản cũ eat-… (0.1.0–0.1.1) vẫn được liệt kê và dọn theo thời gian, không theo tên
+    expect(path.basename(fresh)).toMatch(/^cf-\d{8}-\d{6}-hang-ngay\.db$/);
     expect(names).toHaveLength(3);
     expect(names).toContain('eat-20200103-000000-hang-ngay.db');
+    expect(names).not.toContain('eat-20200102-000000-hang-ngay.db');
     expect(names).toContain(path.basename(fresh));
     expect(names.filter((n) => n.endsWith('-truoc-nang-cap.db'))).toHaveLength(1);
 
     const copy = new DatabaseSync(fresh, { readOnly: true });
     expect({ ...(copy.prepare("SELECT value_json FROM settings WHERE key = 'x'").get() as object) }).toEqual({ value_json: '1' });
     copy.close();
+  });
+
+  it('sao lưu thủ công trên VPS (deploy/backup-now.sh) mở đúng CSDL cf.db mà máy chủ dùng', () => {
+    const main = fs.readFileSync(path.join(import.meta.dirname, '../apps/server/src/main.ts'), 'utf8');
+    const db = /new Db\(path\.join\(dataDir, '([^']+)'\)\)/.exec(main)?.[1];
+    expect(db).toBe('cf.db');
+    const sh = fs.readFileSync(path.join(import.meta.dirname, '../deploy/backup-now.sh'), 'utf8');
+    expect(sh).toContain(`new DatabaseSync('/data/${db}')`);
+    expect(sh).toContain("'/backup/cf-'");
+    expect(sh).not.toMatch(/eat\.db|holo-eat/);
   });
 });
