@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PAY_METHOD_LABELS, type PayMethod, type ShiftDto } from '@cafe/shared';
 import { api, ApiError, errMsg } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
-import { fmtDateTime, fmtVnd } from '../lib/format.ts';
+import { fmtDateTime, fmtMinus, fmtVnd } from '../lib/format.ts';
 import { toast, useApp } from '../lib/store.ts';
 import { Badge, Button, Card, Empty, Field, Input, Loading, Modal, PageHeader } from '../components/ui.tsx';
 
@@ -89,7 +89,7 @@ export default function Shift() {
             <Card title={t('Trong ca')}>
               <L a={t('Tiền mặt đầu ca')} b={fmtVnd(s.openingCash)} />
               <L a={t('Thu tiền mặt')} b={fmtVnd(sum.cashIn)} />
-              <L a={t('Hoàn tiền mặt')} b={`−${fmtVnd(sum.cashRefund)}`} />
+              <L a={t('Hoàn tiền mặt')} b={fmtMinus(sum.cashRefund)} />
               <L a={t('Tiền mặt dự kiến trong két')} b={fmtVnd(sum.expectedCash)} big />
               <L a={t('Chuyển khoản')} b={fmtVnd(sum.transfer)} />
               <L a={t('Quét QR')} b={fmtVnd(sum.qr)} />

@@ -3,9 +3,17 @@ import { getLang } from './i18n.ts';
 
 export const loc = () => (getLang() === 'en' ? 'en-US' : 'vi-VN');
 
-export const fmtNum = (n: number) => new Intl.NumberFormat(loc()).format(n);
+/** Làm tròn rồi bỏ dấu âm của số 0 (Intl in -0 và -0,4 thành "-0"). */
+const clean = (n: number, digits: number) => {
+  const f = 10 ** digits;
+  const r = Math.round((Number(n) || 0) * f) / f;
+  return r === 0 ? 0 : r;
+};
+export const fmtNum = (n: number) => new Intl.NumberFormat(loc()).format(clean(n, 3));
 /** Tiền đồng: 70.000 ₫ (lưu số nguyên đồng). */
-export const fmtVnd = (n: number) => new Intl.NumberFormat(loc(), { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(n);
+export const fmtVnd = (n: number) => new Intl.NumberFormat(loc(), { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(clean(n, 0));
+/** Khoản trừ (giảm giá, hoàn tiền): "−5.000 ₫"; bằng 0 thì "0 ₫", không có dấu trừ. */
+export const fmtMinus = (n: number) => (clean(n, 0) > 0 ? `−${fmtVnd(n)}` : fmtVnd(0));
 export const fmtUsd = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: n < 1 ? 4 : 2 }).format(n);
 export const fmtDateTime = (ms: number | null | undefined) =>
   ms ? new Intl.DateTimeFormat(loc(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(ms) : '';
