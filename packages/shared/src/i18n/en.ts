@@ -122,7 +122,6 @@ export const EN: Record<string, string> = {
   'Phiếu dịch vụ': 'Service tickets',
   'Thu chi': 'Cash book',
   'Tiền công': 'Barber pay',
-  'Quản lý quán tóc': 'Hair salon manager',
   'Đang xây dựng': 'Coming soon',
   'Chức năng này có trong bản tiếp theo.': 'This feature arrives in the next version.',
   'Bảng xoay tua': 'Rotation board',
