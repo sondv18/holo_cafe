@@ -6,7 +6,11 @@
 # Chạy lại lệnh này bất cứ lúc nào để cập nhật lên bản mới (dữ liệu và .env được giữ nguyên).
 set -euo pipefail
 
-DIR=${CF_INSTALL_DIR:-/opt/holo-eat}
+# Bản 0.1.0–0.1.1 cài vào /opt/holo-eat (tên thư mục cũ): máy đã cài thì cập nhật tại chỗ
+if [ -z "${CF_INSTALL_DIR:-}" ] && [ ! -d /opt/holo-cafe ] && grep -qs '^CF_DOMAIN=' /opt/holo-eat/.env; then
+  CF_INSTALL_DIR=/opt/holo-eat
+fi
+DIR=${CF_INSTALL_DIR:-/opt/holo-cafe}
 RAW=${CF_RAW_URL:-https://raw.githubusercontent.com/sondv18/holo_cafe/main/deploy}
 
 if [ "$(id -u)" -ne 0 ]; then echo "Hãy chạy bằng quyền root: sudo bash install.sh"; exit 1; fi

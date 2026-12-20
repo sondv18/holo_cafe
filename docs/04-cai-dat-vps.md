@@ -1,6 +1,6 @@
 # 04 · Cài đặt trên VPS (Docker + Caddy)
 
-Chạy HOLO Eat trên một máy chủ riêng có tên miền, HTTPS tự động. Cả đội đăng nhập qua trình duyệt.
+Chạy HOLO Cafe trên một máy chủ riêng có tên miền, HTTPS tự động. Cả đội đăng nhập qua trình duyệt.
 
 ## Cần chuẩn bị
 
@@ -11,29 +11,29 @@ Chạy HOLO Eat trên một máy chủ riêng có tên miền, HTTPS tự độn
 ## Cài đặt nhanh
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sondv18/holo_eat/main/deploy/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/sondv18/holo_cafe/main/deploy/install.sh -o install.sh
 sudo bash install.sh
 ```
 
 Lệnh này:
 1. Cài Docker nếu máy chưa có.
-2. Tạo thư mục `/opt/holo-eat`, hỏi tên miền, tạo file `.env` với một `EAT_SECRET` ngẫu nhiên.
-3. Tải `docker-compose.yml`, `Caddyfile`, `backup-now.sh`, kéo ảnh `ghcr.io/sondv18/holo_eat` và khởi động.
+2. Tạo thư mục `/opt/holo-cafe`, hỏi tên miền, tạo file `.env` với một `CF_SECRET` ngẫu nhiên.
+3. Tải `docker-compose.yml`, `Caddyfile`, `backup-now.sh`, kéo ảnh `ghcr.io/sondv18/holo_cafe` và khởi động.
 4. In ra **mã khởi tạo lần đầu**.
 
 Mở `https://<tên miền>`, nhập mã khởi tạo, tạo tài khoản chủ. Mã tự xóa sau khi dùng.
 
-> **Giữ `EAT_SECRET` cẩn thận.** Chuỗi này mã hóa các thông tin nhạy cảm của quán. Chép nó ra trình quản lý mật khẩu và đừng đổi.
+> **Giữ `CF_SECRET` cẩn thận.** Chuỗi này mã hóa các thông tin nhạy cảm của quán. Chép nó ra trình quản lý mật khẩu và đừng đổi.
 
 ## Thư mục trên VPS
 
 ```
-/opt/holo-eat/
-  .env                 cấu hình (tên miền, EAT_SECRET, phiên bản)
+/opt/holo-cafe/
+  .env                 cấu hình (tên miền, CF_SECRET, phiên bản)
   docker-compose.yml
   Caddyfile
   backup-now.sh        sao lưu ngay
-  data/                cơ sở dữ liệu eat.db, nhật ký
+  data/                cơ sở dữ liệu cf.db, nhật ký
   backup/              bản sao lưu tự động
   caddy-data/          chứng chỉ HTTPS
 ```
@@ -42,51 +42,52 @@ Mở `https://<tên miền>`, nhập mã khởi tạo, tạo tài khoản chủ.
 
 | Biến | Ý nghĩa |
 |---|---|
-| `EAT_DOMAIN` | Tên miền truy cập |
-| `EAT_SECRET` | Khóa mã hóa thông tin nhạy cảm |
-| `EAT_VERSION` | `latest`, hoặc ghim phiên bản như `0.1` / `0.1.1` |
-| `EAT_BACKUP_KEEP` | Số bản sao lưu hằng ngày giữ lại (mặc định 14) |
+| `CF_DOMAIN` | Tên miền truy cập |
+| `CF_SECRET` | Khóa mã hóa thông tin nhạy cảm |
+| `CF_VERSION` | `latest`, hoặc ghim phiên bản như `0.1` / `0.1.1` |
+| `CF_BACKUP_KEEP` | Số bản sao lưu hằng ngày giữ lại (mặc định 14) |
 
 Sửa xong chạy `docker compose up -d` để áp dụng.
 
 ## Việc thường làm
 
 ```bash
-cd /opt/holo-eat
+cd /opt/holo-cafe
 docker compose ps                         # trạng thái
 docker compose logs -f app                # nhật ký
 docker compose pull && docker compose up -d   # cập nhật bản mới
 ./backup-now.sh                           # sao lưu ngay
 ```
 
-Chạy lại `sudo bash install.sh` cũng là cập nhật: giữ nguyên `.env` và dữ liệu.
+Chạy lại `sudo bash install.sh` cũng là cập nhật: giữ nguyên `.env` và dữ liệu. Máy đã cài bản 0.1.0–0.1.1
+(thư mục cũ `/opt/holo-eat`) được nhận ra và cập nhật tại chỗ, không tạo thư mục mới.
 
 ## Sao lưu và khôi phục
 
-- Tự sao lưu **mỗi ngày** vào `backup/` (`eat-YYYYMMDD-HHMMSS-hang-ngay.db`), giữ 14 bản.
+- Tự sao lưu **mỗi ngày** vào `backup/` (`cf-YYYYMMDD-HHMMSS-hang-ngay.db`; bản 0.1.0–0.1.1 đặt tên `eat-…`), giữ 14 bản.
 - Tự sao lưu **trước khi nâng cấp** cấu trúc dữ liệu (`…-truoc-nang-cap.db`).
-- Nên chép thư mục `backup/` sang nơi khác (rclone lên Google Drive, S3…), kèm `EAT_SECRET`.
+- Nên chép thư mục `backup/` sang nơi khác (rclone lên Google Drive, S3…), kèm `CF_SECRET`.
 
 Khôi phục:
 
 ```bash
-cd /opt/holo-eat
+cd /opt/holo-cafe
 docker compose stop app
-mv data/eat.db data/eat.db.hong
-rm -f data/eat.db-wal data/eat.db-shm
-cp backup/eat-20261215-030000-hang-ngay.db data/eat.db
-chown 1000:1000 data/eat.db
+mv data/cf.db data/cf.db.hong
+rm -f data/cf.db-wal data/cf.db-shm
+cp backup/cf-20261215-030000-hang-ngay.db data/cf.db
+chown 1000:1000 data/cf.db
 docker compose start app
 ```
 
 ## Tự build ảnh thay vì kéo từ GHCR
 
 ```bash
-git clone https://github.com/sondv18/holo_eat.git && cd holo_eat
-docker build -t holo-eat .
+git clone https://github.com/sondv18/holo_cafe.git && cd holo_cafe
+docker build -t holo-cafe .
 ```
 
-Rồi đặt `EAT_IMAGE=holo-eat` và `EAT_VERSION=latest` trong `.env`.
+Rồi đặt `CF_IMAGE=holo-cafe` và `CF_VERSION=latest` trong `.env`.
 
 ## Bảo mật đã có sẵn
 

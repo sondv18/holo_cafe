@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # HOLO Cafe — bản máy chủ (VPS). Xem docs/04-cai-dat-vps.md
-# Build:  docker build -t holo-eat .
+# Build:  docker build -t holo-cafe .
 FROM node:26-bookworm-slim AS build
 WORKDIR /src
 # Node 25+ không còn corepack: cài pnpm đúng phiên bản trong package.json
