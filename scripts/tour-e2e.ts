@@ -38,8 +38,10 @@ const sel = (n: string) => `[data-tour="${n}"]`;
 
 async function launch(): Promise<Browser> {
   const b = process.env.CF_E2E_BROWSER ?? 'msedge';
-  if (b === 'msedge' || b === 'chrome') return chromium.launch({ channel: b, headless: true });
-  return chromium.launch({ executablePath: b, headless: true });
+  // Giao diện, ngày giờ theo tiếng Việt (dd/mm) như máy của quán
+  const args = ['--lang=vi-VN'];
+  if (b === 'msedge' || b === 'chrome') return chromium.launch({ channel: b, headless: true, args });
+  return chromium.launch({ executablePath: b, headless: true, args });
 }
 
 async function visible(page: Page, names: string[], timeout: number): Promise<boolean> {
@@ -272,13 +274,17 @@ try {
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   for (const acc of accounts) {
     for (const vp of VIEWPORTS) {
-      const ctx = await browser.newContext({ ...vp.opts, locale: 'vi-VN' });
+      const ctx = await browser.newContext({ ...vp.opts, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
       const me = await login(ctx, acc.user, acc.pass);
       await quietOnboarding(ctx, me.id);
       const page = await ctx.newPage();
       page.on('pageerror', (e) => errors.push(`[${acc.user}-${vp.name}] lỗi trang: ${e.message}`));
       const label = `${me.role}-${vp.name}`;
       console.log(`Kiểm tra ${label}`);
+      // Ngày theo kiểu Việt Nam (dd/mm/yyyy) trong trình duyệt thử
+      await page.goto(BASE + '/guide');
+      const d = await page.evaluate(() => new Date(Date.UTC(2026, 0, 31, 5)).toLocaleDateString());
+      if (d !== '31/1/2026') errors.push(`[${label}] ngày hiện "${d}", mong dạng dd/mm/yyyy (31/1/2026)`);
       await checkSelectors(page, label, me, vp.desktop);
       await runTours(page, label, me);
       await runJourney(page, label, me, vp.desktop);
