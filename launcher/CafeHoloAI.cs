@@ -17,7 +17,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("HOLO Cafe")]
 [assembly: AssemblyProduct("HOLO Cafe")]
-[assembly: AssemblyDescription("Quan ly quan cat toc - GPL-3.0-or-later")]
+[assembly: AssemblyDescription("Quan ly quan cafe, tra sua, nuoc ep - GPL-3.0-or-later")]
 [assembly: AssemblyCopyright("HOLO Cafe contributors - GPL-3.0-or-later")]
 
 namespace CafeHoloAI
