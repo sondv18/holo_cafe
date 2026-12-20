@@ -38,6 +38,22 @@ describe('Nhận diện HOLO Cafe', () => {
     expect(sizes).toEqual(expect.arrayContaining([16, 32, 48, 256]));
   });
 
+  it('giao diện không còn chữ của khuôn nhà hàng (HOLO Eat): quán ăn, món ăn, gửi bếp, màn hình bếp', () => {
+    const web = path.join(root, 'apps/web/src');
+    const files: string[] = [];
+    const walk = (d: string) => {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (/\.tsx?$/.test(e.name)) files.push(p);
+      }
+    };
+    walk(web);
+    const bad = /\b(?:ot|t)\('[^']*(?:quán ăn|[Mm]ón ăn|[Gg]ửi bếp|[Mm]àn hình bếp|nhà hàng)[^']*'/;
+    for (const f of files) expect(fs.readFileSync(f, 'utf8'), path.relative(root, f)).not.toMatch(bad);
+    expect(read('packages/shared/src/i18n/en.ts').toString('utf8')).not.toMatch(/'(?:Quản lý quán ăn|Món ăn|Gửi bếp|Đã gửi bếp|Màn hình bếp|Món chờ bếp|Bếp lạnh)'/);
+  });
+
   it('không còn tên Salon trong manifest launcher và từ điển', () => {
     const manifest = read('launcher/app.manifest').toString('utf8');
     expect(manifest).toContain('name="CafeHoloAI.Launcher"');
