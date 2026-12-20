@@ -55,7 +55,17 @@ export default function TableMap() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t('Sơ đồ bàn')} subtitle={<span data-tour="map-legend"><Legend /></span>} />
+      <PageHeader title={t('Sơ đồ bàn')} subtitle={
+          // Neo hướng dẫn chỉ gắn khi đã tải xong bàn: tour đếm bước "Bấm vào bàn" đúng ngay từ bước đầu
+          q.data ? (
+            <span data-tour="map-legend">
+              <Legend />
+            </span>
+          ) : (
+            <Legend />
+          )
+        }
+      />
       {!q.data ? (
         <Loading />
       ) : q.data.areas.length === 0 ? (

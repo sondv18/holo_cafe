@@ -328,8 +328,8 @@ const reports: TourDef = {
       side: 'bottom',
     },
     {
+      // luôn có khi số liệu tải xong (không đặt optional: bước có điều kiện được đếm theo lúc mở tour)
       target: 'reports-stats',
-      optional: true,
       title: 'Số liệu tổng',
       body: 'Doanh thu thực thu, số đơn và số ly, giảm giá và hoàn tiền. Bên dưới chia theo phương thức thanh toán, hình thức phục vụ, ngày, giờ và món.',
       side: 'bottom',
