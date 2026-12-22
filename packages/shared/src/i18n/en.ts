@@ -1095,4 +1095,16 @@ export const EN: Record<string, string> = {
 
   // Module Hướng dẫn (bản dịch nội dung tour ở apps/web/src/onboarding/i18n.en.ts)
   'Hướng dẫn': 'Guide',
+
+  // Excel đơn hàng hằng ngày (Cài đặt › Dữ liệu)
+  'Excel đơn hàng hằng ngày': 'Daily orders Excel',
+  'Xuất Excel danh sách đơn hàng mỗi ngày': 'Export the order list to Excel every day',
+  'Sau mỗi ngày bán, tự lưu file Excel hóa đơn và món của ngày đó cạnh bản sao lưu. Giữ 5 bản gần nhất. Mở được bằng Excel hoặc Google Sheets mà không cần phần mềm.':
+    "After each business day, an Excel file of that day's invoices and items is saved next to the backups. The 5 most recent are kept. It opens in Excel or Google Sheets without this software.",
+  'Chưa có file nào. File đầu tiên được tạo sau khi hết ngày bán.': 'No files yet. The first file is created after the business day ends.',
+  'Đã bật xuất Excel đơn hàng hằng ngày': 'Daily orders Excel turned on',
+  'Đã tắt xuất Excel đơn hàng hằng ngày': 'Daily orders Excel turned off',
+  'Tải về': 'Download',
+  'Đang tắt': 'Off',
+  'Tên file không hợp lệ': 'Invalid file name',
 };
