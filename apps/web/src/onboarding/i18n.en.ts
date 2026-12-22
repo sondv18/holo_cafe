@@ -165,6 +165,21 @@ const en: Record<string, string> = {
   'Giao ly cho khách': 'Hand drinks to customers',
   'Ly pha xong hiện ở màn này theo từng đơn. Bấm "Đã giao" khi đưa ly cho khách hoặc mang ra bàn; số của khách tự rời màn gọi số.':
     'Finished cups appear here by order. Click "Served" when you hand them over or bring them to the table; the number then leaves the pickup screen.',
+  // Tour: Lịch sử đơn
+  'Lịch sử đơn': 'Order history',
+  'Tìm lại đơn theo ngày, hình thức, trạng thái; mở đơn để thu tiếp, hoàn tiền, in lại tem; xuất Excel.':
+    'Find orders by date, service mode and status; open one to collect the rest, refund or reprint labels; export to Excel.',
+  'Lọc đơn': 'Filter orders',
+  'Mặc định là đơn hôm nay. Chọn khoảng ngày, hình thức phục vụ, trạng thái đơn, trạng thái thanh toán, hoặc gõ mã đơn, ghi chú để tìm.':
+    "Shows today's orders by default. Pick a date range, service mode, order status, payment status, or type an order code or note to search.",
+  'Danh sách đơn': 'Order list',
+  'Mỗi dòng là một đơn: mã, số gọi, giờ, bàn, số ly, tổng tiền, trạng thái và người tạo. Dòng trên cùng của màn cho biết số đơn và tổng tiền (không tính đơn đã hủy).':
+    'Each row is one order: code, pickup number, time, table, cups, total, status and who created it. The line at the top shows the number of orders and their total (cancelled orders excluded).',
+  'Mở một đơn': 'Open an order',
+  'Bấm vào dòng để xem chi tiết: thu tiếp phần còn thiếu, đổi đồ uống, tách ly trả riêng, hủy ly hoặc hủy đơn kèm lý do và số tiền cần hoàn, in lại tem, xem hóa đơn.':
+    'Click a row for details: collect the remaining amount, swap a drink, split cups to pay separately, cancel a cup or the order with a reason and the amount to refund, reprint labels, view the invoice.',
+  'Tải danh sách đơn đúng theo bộ lọc đang chọn về máy để đối chiếu hoặc gửi kế toán.':
+    'Download the orders matching the current filters to reconcile or send to your accountant.',
   // Tour: Báo cáo
   'Báo cáo': 'Reports',
   'Doanh thu thực thu, theo phương thức thanh toán, theo giờ, món bán chạy; xuất Excel.': 'Revenue collected, by payment method, by hour, best sellers; export to Excel.',

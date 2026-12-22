@@ -312,6 +312,44 @@ const serving: TourDef = {
   ],
 };
 
+const orders: TourDef = {
+  id: 'orders',
+  title: 'Lịch sử đơn',
+  screen: 'Lịch sử đơn',
+  summary: 'Tìm lại đơn theo ngày, hình thức, trạng thái; mở đơn để thu tiếp, hoàn tiền, in lại tem; xuất Excel.',
+  routes: ['/orders'],
+  perms: ['order.create'],
+  steps: [
+    {
+      target: 'orders-filters',
+      route: '/orders',
+      title: 'Lọc đơn',
+      body: 'Mặc định là đơn hôm nay. Chọn khoảng ngày, hình thức phục vụ, trạng thái đơn, trạng thái thanh toán, hoặc gõ mã đơn, ghi chú để tìm.',
+      side: 'bottom',
+    },
+    {
+      target: 'orders-list',
+      optional: true, // chỉ có khi khoảng ngày đang lọc có đơn
+      title: 'Danh sách đơn',
+      body: 'Mỗi dòng là một đơn: mã, số gọi, giờ, bàn, số ly, tổng tiền, trạng thái và người tạo. Dòng trên cùng của màn cho biết số đơn và tổng tiền (không tính đơn đã hủy).',
+      side: 'top',
+    },
+    {
+      target: 'orders-list',
+      optional: true,
+      title: 'Mở một đơn',
+      body: 'Bấm vào dòng để xem chi tiết: thu tiếp phần còn thiếu, đổi đồ uống, tách ly trả riêng, hủy ly hoặc hủy đơn kèm lý do và số tiền cần hoàn, in lại tem, xem hóa đơn.',
+      side: 'top',
+    },
+    {
+      target: 'orders-export',
+      title: 'Xuất Excel',
+      body: 'Tải danh sách đơn đúng theo bộ lọc đang chọn về máy để đối chiếu hoặc gửi kế toán.',
+      side: 'left',
+    },
+  ],
+};
+
 const reports: TourDef = {
   id: 'reports',
   title: 'Báo cáo',
@@ -343,18 +381,18 @@ const reports: TourDef = {
   ],
 };
 
-export const TOURS: TourDef[] = [welcome, dashboard, shop, menu, venue, shift, pos, tableMap, kitchen, serving, reports];
+export const TOURS: TourDef[] = [welcome, dashboard, shop, menu, venue, shift, pos, tableMap, kitchen, serving, orders, reports];
 
 /**
  * Hành trình đầy đủ theo thứ tự công việc của quán: chuẩn bị quán (thông tin, thực đơn, bàn) → mở ca →
- * bán hàng → phục vụ bàn → pha chế → ra đồ → báo cáo. Màn người dùng không có quyền thì tự bỏ qua
+ * bán hàng → phục vụ bàn → pha chế → ra đồ → lịch sử đơn → báo cáo. Màn người dùng không có quyền thì tự bỏ qua
  * (vd. barista: Bắt đầu → Quầy pha chế → Ra đồ & gọi số).
  */
 export const FULL_JOURNEY: JourneyDef = {
   id: 'journey-full',
   title: 'Hướng dẫn đầy đủ',
   summary: 'Đi lần lượt qua các màn của quán, từ chuẩn bị thực đơn, bàn, mở ca tới bán hàng, pha chế, ra đồ và xem báo cáo.',
-  tourIds: ['welcome', 'dashboard', 'shop', 'menu', 'venue', 'shift', 'pos', 'table-map', 'kitchen', 'serving', 'reports'],
+  tourIds: ['welcome', 'dashboard', 'shop', 'menu', 'venue', 'shift', 'pos', 'table-map', 'kitchen', 'serving', 'orders', 'reports'],
   autoStartRoles: ['owner'],
 };
 export const JOURNEYS: JourneyDef[] = [FULL_JOURNEY];
