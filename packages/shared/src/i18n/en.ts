@@ -1107,4 +1107,7 @@ export const EN: Record<string, string> = {
   'Tải về': 'Download',
   'Đang tắt': 'Off',
   'Tên file không hợp lệ': 'Invalid file name',
+  'Có phiên bản mới {v}.': 'Version {v} is available.',
+  'Xem và tải về': 'View and download',
+  'Ẩn thông báo phiên bản này': 'Hide this version notice',
 };

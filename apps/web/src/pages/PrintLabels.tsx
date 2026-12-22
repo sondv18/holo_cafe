@@ -8,6 +8,7 @@ import type { CupLabelDto, ShopDto } from '@cafe/shared';
 import { api } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
 import { autoPrint } from '../lib/print.ts';
+import { loc } from '../lib/format.ts';
 
 export default function PrintLabels() {
   const { orderId = '' } = useParams();
@@ -40,7 +41,7 @@ export default function PrintLabels() {
           {l.options.length > 0 && <div>{l.options.map((o) => o.name).join(', ')}</div>}
           {l.note && <div style={{ fontStyle: 'italic' }}>{l.note}</div>}
           <div style={{ fontSize: '7pt', marginTop: '0.5mm' }}>
-            {l.where} · {new Date(l.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {l.orderCode}
+            {l.where} · {new Date(l.createdAt).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })} · {l.orderCode}
           </div>
         </div>
       ))}

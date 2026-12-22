@@ -7,6 +7,7 @@ import type { PickupBoardDto, ShopDto } from '@cafe/shared';
 import { Volume2 } from 'lucide-react';
 import { api } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
+import { loc } from '../lib/format.ts';
 
 let audio: AudioContext | null = null;
 function ding() {
@@ -38,7 +39,8 @@ export default function PickupTv() {
     return () => clearInterval(h);
   }, []);
   useEffect(() => {
-    const ready = q.data?.ready ?? [];
+    if (!q.data) return; // chưa có dữ liệu: không coi các số đang có là số mới
+    const ready = q.data.ready;
     const codes = new Set(ready.map((r) => r.code));
     if (seen.current) {
       const added = [...codes].filter((c) => !seen.current!.has(c));
@@ -58,7 +60,7 @@ export default function PickupTv() {
     <div className="flex h-full flex-col bg-slate-950 text-white">
       <header className="flex items-center gap-4 px-8 py-4">
         <div className="text-3xl font-bold">{shop.data?.name ?? 'HOLO Cafe'}</div>
-        <div className="ml-auto text-2xl tabular-nums text-white/70">{clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+        <div className="ml-auto text-2xl tabular-nums text-white/70">{clock.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}</div>
         {!sound && (
           <button
             className="flex items-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-lg hover:bg-white/20"
@@ -75,7 +77,7 @@ export default function PickupTv() {
       <div className="grid min-h-0 flex-1 grid-cols-[2fr_3fr] gap-6 px-8 pb-8">
         <section className="flex min-h-0 flex-col rounded-2xl bg-white/5 p-6">
           <h2 className="mb-4 text-3xl font-bold text-amber-400">{t('Đang pha')}</h2>
-          <div className="flex flex-wrap content-start gap-4 overflow-hidden">
+          <div className="flex flex-wrap content-start gap-4 overflow-hidden p-3">
             {(d?.making ?? []).map((m) => (
               <span key={m.code} className="min-w-24 rounded-xl bg-white/10 px-4 py-2 text-center text-5xl font-bold tabular-nums text-white/80">
                 {m.pickupNo}
@@ -85,7 +87,7 @@ export default function PickupTv() {
         </section>
         <section className="flex min-h-0 flex-col rounded-2xl bg-emerald-900/40 p-6">
           <h2 className="mb-4 text-3xl font-bold text-emerald-400">{t('Mời nhận đồ')}</h2>
-          <div className="flex flex-wrap content-start gap-5 overflow-hidden">
+          <div className="flex flex-wrap content-start gap-5 overflow-hidden p-3">
             {(d?.ready ?? []).map((r) => (
               <div key={r.code} className={`min-w-36 rounded-2xl bg-emerald-500 px-6 py-3 text-center text-emerald-950 ${fresh.has(r.code) ? 'animate-pulse ring-8 ring-yellow-300' : ''}`}>
                 <div className="text-7xl font-bold tabular-nums">{r.pickupNo}</div>

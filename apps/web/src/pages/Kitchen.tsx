@@ -57,7 +57,7 @@ export default function Kitchen() {
       <div className="min-w-0 flex-1">
         <div className="font-semibold">
           {it.name}
-          {it.variantName && <span className="ml-1 rounded bg-slate-800 px-1.5 text-xs text-white">{it.variantName}</span>}
+          {it.variantName && <span className="ml-1 rounded bg-slate-800 px-1.5 text-xs text-slate-50">{it.variantName}</span>}
         </div>
         {it.options.length > 0 && <div className="text-sm text-slate-600">{it.options.map((o) => o.name).join(', ')}</div>}
         {it.note && <div className="text-sm font-medium text-red-600">{it.note}</div>}
