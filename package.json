@@ -1,6 +1,6 @@
 {
   "name": "holo-cafe",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "type": "module",
   "description": "HOLO Cafe - quản lý quán cafe, trà sữa, nước ép: bán tại quầy và tại bàn, size và tùy chọn, quầy pha chế, gọi số, tem cốc, thanh toán, đối soát ca; chạy trên máy hoặc trên VPS",
